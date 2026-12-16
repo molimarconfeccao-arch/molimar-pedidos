@@ -253,11 +253,14 @@ window.novoPedido = (cliId)=>{
   carrinho.cliente=cliId; salvarCarrinho();
   $('#ped-cliente').textContent=c.nome;
   mostrarTab('pedido'); $('#titulo').textContent='Novo pedido'; showBack(()=>mostrarTab('clientes',true));
-  renderProdutos();
+  $('#busca-prod').value=''; renderProdutos();
+  window.scrollTo(0,0); $('#busca-prod').focus();
 };
 function renderProdutos(){
   const q=($('#busca-prod').value||'').toLowerCase();
-  const lista=DADOS.produtos.filter(p=> !q || (p.descricao||'').toLowerCase().includes(q) || (p.referencia||'').toLowerCase().includes(q) || String(p.id).includes(q));
+  const qn=q.replace(/^0+/,'');
+  const lista=DADOS.produtos.filter(p=> !q || (p.descricao||'').toLowerCase().includes(q) || (p.referencia||'').toLowerCase().includes(q) || String(p.id).includes(qn||q));
+  if(qn) lista.sort((a,b)=>(String(b.id)===qn)-(String(a.id)===qn));
   const el=$('#lista-produtos');
   el.innerHTML = lista.slice(0,300).map(p=>{
     const n=qtdNoCarrinho(p.id);
@@ -265,6 +268,16 @@ function renderProdutos(){
   }).join('') || '<div class="emptystate"><div class="big">📦</div>Nenhum produto.</div>';
 }
 $('#busca-prod').oninput = renderProdutos;
+$('#busca-prod').setAttribute('enterkeyhint','go');
+$('#busca-prod').onkeydown = (e)=>{
+  if(e.key!=='Enter') return; e.preventDefault();
+  const q=($('#busca-prod').value||'').trim().toLowerCase(); if(!q) return;
+  const qn=q.replace(/^0+/,'');
+  const exato=DADOS.produtos.find(p=>String(p.id)===qn);
+  const lista=DADOS.produtos.filter(p=>(p.descricao||'').toLowerCase().includes(q)||String(p.id).includes(qn||q));
+  const alvo=exato||(lista.length===1?lista[0]:null);
+  if(alvo) abrirProduto(alvo.id);
+};
 
 window.abrirProduto = (prodId)=>{
   const p=DADOS.produtos.find(x=>x.id===prodId); if(!p) return;
@@ -281,7 +294,7 @@ window.abrirProduto = (prodId)=>{
       <input id="cor-livre" placeholder="ou digite a cor" value="${esc(corSel)}">
     </div>
     <label>Quantidades por tamanho</label>
-    <div class="grade">${tamanhos.map((t,i)=>`<div class="gcel"><label>${esc(t)}</label><input type="number" inputmode="numeric" min="0" data-g="${i}" placeholder="0"></div>`).join('')}</div>
+    <div class="grade">${tamanhos.map((t,i)=>`<div class="gcel"><label>${esc(t)}</label><input type="number" inputmode="numeric" min="0" data-g="${i}" placeholder="0" enterkeyhint="${i<tamanhos.length-1?'next':'done'}"></div>`).join('')}</div>
     <div class="field" style="margin-top:14px"><label>Preço unitário</label><input id="pv-unit" type="number" inputmode="decimal" step="0.01" value="${Number(p.preco).toFixed(2)}"></div>
     <div class="row" style="margin:6px 0 2px"><div class="main muted">Total do item</div><div class="big-num" id="pv-total">R$ 0,00</div></div>
     <button class="btn" id="pv-add" style="margin-top:12px">Adicionar ao pedido</button>
@@ -291,13 +304,17 @@ window.abrirProduto = (prodId)=>{
   $('#cor-livre').oninput=()=>box.querySelectorAll('.cor').forEach(x=>x.classList.toggle('on',x.dataset.cor===$('#cor-livre').value));
   const calc=()=>{ let q=0; document.querySelectorAll('.grade input').forEach(i=>q+=Number(i.value)||0); const u=Number($('#pv-unit').value)||0; $('#pv-total').textContent=brl(q*u); return {q,u}; };
   document.querySelectorAll('.grade input, #pv-unit').forEach(i=>i.oninput=calc);
+  const gin=[...document.querySelectorAll('.grade input')];
+  gin.forEach((inp,k)=>inp.onkeydown=(e)=>{ if(e.key!=='Enter') return; e.preventDefault(); if(k<gin.length-1) gin[k+1].focus(); else $('#pv-add').click(); });
+  if(gin[0]) gin[0].focus();
   $('#pv-add').onclick=()=>{
     const {q,u}=calc(); if(q<=0){ toast('Informe a quantidade.'); return; }
     const cor=($('#cor-livre').value||'').trim();
     const grade=tamanhos.map((t,i)=>Number(document.querySelectorAll('.grade input')[i].value)||0);
     carrinho.itens.push({ produto_id:p.id, descricao:p.descricao, cor, tamanhos, grade, qtde:q, vrunit:u, total:+(q*u).toFixed(2) });
-    salvarCarrinho(); fecharSheet(); renderProdutos(); atualizaCarrinhoBar();
-    toast(p.descricao+' adicionado.');
+    carrinho.itens[carrinho.itens.length-1].tamanhos=tamanhos;
+    salvarCarrinho(); fecharSheet(); $('#busca-prod').value=''; renderProdutos(); atualizaCarrinhoBar();
+    toast(p.descricao+' adicionado.'); $('#busca-prod').focus();
   };
 };
 
@@ -323,7 +340,9 @@ function abrirCarrinho(){
   }).join('');
   const fp=DADOS.formas.map(f=>`<option value="${f.id}">${esc(f.nome)}</option>`).join('');
   const hoje=new Date(); const d30=new Date(hoje.getTime()+30*864e5).toISOString().slice(0,10);
-  sheet(`<h3>Pedido · ${esc(c?c.nome:'')}</h3>${its}
+  sheet(`<div class="row" style="margin-bottom:4px"><button class="btn sec sm" onclick="voltarProdutos()">‹ Voltar</button><h3 style="flex:1;margin:0">Pedido · ${esc(c?c.nome:'')}</h3></div>
+    <div style="height:10px"></div>${its}
+    <button class="btn sec" style="margin:4px 0 14px" onclick="voltarProdutos()">+ Adicionar mais produtos</button>
     <div class="field" style="margin-top:6px"><label>Forma de pagamento</label><select id="ped-fp">${fp}</select></div>
     <div class="field"><label>Previsão de entrega</label><input id="ped-entrega" type="date" value="${d30}"></div>
     <div class="field"><label>Observação (opcional)</label><textarea id="ped-obs" rows="2" placeholder="ex.: separar por cor"></textarea></div>
@@ -332,6 +351,7 @@ function abrirCarrinho(){
   $('#ped-enviar').onclick=enviarPedido;
 }
 window.removerItem=(idx)=>{ carrinho.itens.splice(idx,1); salvarCarrinho(); fecharSheet(); if(carrinho.itens.length) abrirCarrinho(); renderProdutos(); atualizaCarrinhoBar(); };
+window.voltarProdutos=()=>{ fecharSheet(); if($('#tab-pedido').classList.contains('hidden') && carrinho.cliente) novoPedido(carrinho.cliente); else { $('#busca-prod').value=''; renderProdutos(); $('#busca-prod').focus(); } };
 
 async function enviarPedido(){
   const fp=Number($('#ped-fp').value), entrega=$('#ped-entrega').value, obs=$('#ped-obs').value.trim();
@@ -341,6 +361,8 @@ async function enviarPedido(){
     forma_pgto_id:fp, data_entrega:entrega||null, observacao:obs||null, total:+totalCarrinho().toFixed(2),
     criado_no_app:new Date().toISOString(),
     itens:carrinho.itens.map((i,k)=>({ seq:k+1, produto_id:i.produto_id, descricao:i.descricao, cor:i.cor||'', grade:i.grade, qtde:i.qtde, vrunit:i.vrunit, total:i.total })) };
+  const fpObj=DADOS.formas.find(f=>f.id===fp); pedido.forma_nome=fpObj?fpObj.nome:'';
+  pedido.itens.forEach((it,k)=>it.tamanhos=carrinho.itens[k].tamanhos||[]);
   const fila=LS.get('fila',[]); fila.push(pedido); LS.set('fila',fila);
   carrinho={cliente:null,itens:[]}; salvarCarrinho();
   fecharSheet(); atualizaFilaPill();
@@ -348,7 +370,53 @@ async function enviarPedido(){
   renderEnviados();
   toast(online?'Enviando pedido...':'Pedido salvo. Será enviado quando houver internet.');
   if(online) syncFila();
+  setTimeout(()=>oferecerWhats(pedido.id),400);
 }
+
+// ---------- WHATSAPP ----------
+function foneWhats(t){
+  let d=String(t||'').replace(/\D/g,''); if(!d) return '';
+  d=d.replace(/^0+/,'');
+  if(d.startsWith('55') && d.length>=12) return d;
+  if(d.length===10||d.length===11) return '55'+d;
+  return d;
+}
+function textoPedido(p){
+  const c=DADOS.clientes.find(x=>x.id===p.cliente_id);
+  const L=[];
+  L.push('*MOLIMAR - Pedido*');
+  L.push('Cliente: '+(c?c.nome:''));
+  L.push('Data: '+fmtData((p.criado_no_app||'').slice(0,10))+(p.codped_hatus?'  ·  Nº '+p.codped_hatus:''));
+  if(DADOS.vendedor) L.push('Vendedor: '+DADOS.vendedor.nome);
+  L.push('');
+  p.itens.forEach(i=>{
+    L.push('*'+i.produto_id+' - '+i.descricao+'*'+(i.cor?' ('+i.cor+')':''));
+    const g=(i.tamanhos||[]).map((t,k)=>i.grade[k]?t+':'+fmtQtd(i.grade[k]):'').filter(Boolean).join('  ');
+    if(g) L.push(g);
+    L.push(fmtQtd(i.qtde)+' un x '+brl(i.vrunit)+' = '+brl(i.total));
+    L.push('');
+  });
+  L.push('*Total: '+brl(p.total)+'*');
+  if(p.forma_nome) L.push('Pagamento: '+p.forma_nome);
+  if(p.data_entrega) L.push('Previsão de entrega: '+fmtData(p.data_entrega));
+  if(p.observacao) L.push('Obs.: '+p.observacao);
+  return L.join('\n');
+}
+window.oferecerWhats=(pid)=>{
+  const p=LS.get('fila',[]).find(x=>x.id===pid); if(!p) return;
+  const c=DADOS.clientes.find(x=>x.id===p.cliente_id);
+  sheet(`<h3>Pedido enviado ✓</h3>
+    <div class="muted" style="margin-bottom:12px">Mandar uma cópia para o WhatsApp de ${esc(c?c.nome:'cliente')}?</div>
+    <div class="field"><label>WhatsApp do cliente (com DDD)</label><input id="wa-fone" type="tel" inputmode="tel" value="${esc(c&&c.telefone||'')}" placeholder="(11) 99999-9999"></div>
+    <button class="btn" id="wa-ir" style="background:#25d366">Enviar pelo WhatsApp</button>
+    <button class="btn sec" style="margin-top:9px" onclick="fecharSheet()">Agora não</button>`);
+  $('#wa-ir').onclick=()=>{
+    const n=foneWhats($('#wa-fone').value);
+    if(n.length<12){ toast('Confira o número com DDD.'); return; }
+    const url='https://wa.me/'+n+'?text='+encodeURIComponent(textoPedido(p));
+    fecharSheet(); window.location.href=url;
+  };
+};
 
 let sincronizando=false;
 async function syncFila(){
@@ -391,7 +459,7 @@ function renderEnviados(){
     if(p.nuvem_status==='importado') pill=`<span class="pill ok">No Hatus${p.codped_hatus?' #'+p.codped_hatus:''}</span>`;
     else if(p.erro) pill='<span class="pill erro">Erro</span>';
     else if(p.status==='enviado_nuvem'||p.nuvem_status) pill='<span class="pill">Recebido</span>';
-    return `<div class="card"><div class="row" style="align-items:baseline"><div class="main"><b>${esc(c?c.nome:'Cliente')}</b><div class="muted">${p.itens.length} itens · ${fmtData((p.criado_no_app||'').slice(0,10))}</div></div><div style="text-align:right"><div style="font-weight:700">${brl(p.total)}</div>${pill}</div></div>${p.erro?`<div class="muted" style="color:var(--erro);margin-top:6px">${esc(p.erro)}</div>`:''}</div>`;
+    return `<div class="card"><div class="row" style="align-items:baseline"><div class="main"><b>${esc(c?c.nome:'Cliente')}</b><div class="muted">${p.itens.length} itens · ${fmtData((p.criado_no_app||'').slice(0,10))}</div></div><div style="text-align:right"><div style="font-weight:700">${brl(p.total)}</div>${pill}</div></div>${p.erro?`<div class="muted" style="color:var(--erro);margin-top:6px">${esc(p.erro)}</div>`:''}<button class="btn sm" style="margin-top:9px;background:#25d366" onclick="oferecerWhats('${p.id}')">WhatsApp do cliente</button></div>`;
   }).join('');
 }
 
