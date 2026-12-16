@@ -369,51 +369,132 @@ async function enviarPedido(){
   renderEnviados();
   toast(online?'Enviando pedido...':'Pedido salvo. Será enviado quando houver internet.');
   if(online) syncFila();
-  setTimeout(()=>oferecerWhats(pedido.id),400);
+  setTimeout(()=>oferecerWhats(pedido.id,true),400);
 }
 
-// ---------- WHATSAPP ----------
-function foneWhats(t){
-  let d=String(t||'').replace(/\D/g,''); if(!d) return '';
-  d=d.replace(/^0+/,'');
-  if(d.startsWith('55') && d.length>=12) return d;
-  if(d.length===10||d.length===11) return '55'+d;
-  return d;
+// ---------- PDF DO PEDIDO (modelo da impressão do Hatus) ----------
+const EMPRESA = { nome:'MOLIMAR', endereco:'AV BRASIL, 210 - RIBEIRAO DOS INDIOS - SP', tel:'TEL: (18) 3261-6165' };
+const GRADE_NUM = ['2','4','6','8','10','12','14','','',''];
+const GRADE_TAM = ['PP','P','M','G','GG','EX','50','52','U',''];
+let _jspdf=null;
+function carregarJsPDF(){
+  if(window.jspdf) return Promise.resolve(window.jspdf);
+  if(_jspdf) return _jspdf;
+  _jspdf=new Promise((ok,erro)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'; s.onload=()=>ok(window.jspdf); s.onerror=()=>{_jspdf=null;erro(new Error('sem internet para gerar o PDF'));}; document.head.appendChild(s); });
+  return _jspdf;
 }
-function textoPedido(p){
-  const c=DADOS.clientes.find(x=>x.id===p.cliente_id);
-  const L=[];
-  L.push('*MOLIMAR - Pedido*');
-  L.push('Cliente: '+(c?c.nome:''));
-  L.push('Data: '+fmtData((p.criado_no_app||'').slice(0,10))+(p.codped_hatus?'  ·  Nº '+p.codped_hatus:''));
-  if(DADOS.vendedor) L.push('Vendedor: '+DADOS.vendedor.nome);
-  L.push('');
+function num2(n){ return (Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+async function gerarPdfPedido(p){
+  const { jsPDF } = await carregarJsPDF();
+  const c=DADOS.clientes.find(x=>x.id===p.cliente_id)||{};
+  const vend=(DADOS.vendedor&&DADOS.vendedor.nome)||'';
+  const doc=new jsPDF({unit:'mm',format:'a4'});
+  const L=8, R=202, T=8, B=289;
+  const ln=(x1,y1,x2,y2)=>doc.line(x1,y1,x2,y2);
+  const tx=(t,x,y,o)=>doc.text(String(t==null?'':t),x,y,o||{});
+  const f=(st,sz)=>{ doc.setFont('times',st); doc.setFontSize(sz); };
+  doc.setLineWidth(0.25); doc.setDrawColor(0); doc.setTextColor(0);
+  doc.rect(L,T,R-L,B-T);
+
+  // cabeçalho
+  const H1=T+21, xPed=120, xData=150;
+  ln(L,H1,R,H1); ln(xPed,T,xPed,H1); ln(xData,T,xData,H1);
+  f('bold',22); tx(EMPRESA.nome,(L+xPed)/2,T+8,{align:'center'});
+  f('normal',9.5); tx(EMPRESA.endereco,(L+xPed)/2,T+13,{align:'center'});
+  f('bold',9.5); tx(EMPRESA.tel,(L+xPed)/2,T+17.5,{align:'center'});
+  f('bold',13); tx('PEDIDO',(xPed+xData)/2,T+6.5,{align:'center'});
+  f('bold',13); tx(p.codped_hatus||'',(xPed+xData)/2,T+15,{align:'center'});
+  const dt=new Date(p.criado_no_app||Date.now());
+  f('bold',9.5); tx('DATA',R-4,T+5,{align:'right'});
+  f('normal',9.5); tx(dt.toLocaleDateString('pt-BR'),R-4,T+11,{align:'right'}); tx(dt.toLocaleTimeString('pt-BR'),R-4,T+16.5,{align:'right'});
+
+  // cliente
+  const H2=H1+16, xFp=150;
+  ln(L,H2,R,H2); ln(xFp,H1,xFp,H2);
+  const lab=(l,v,x,y,szv)=>{ f('bold',9); tx(l,x,y); const w=doc.getTextWidth(l); f('normal',szv||9); tx(v||'',x+w+1,y); };
+  lab('CLIENTE:',c.nome||'',L+1.5,H1+4.5,10);
+  lab('ENDEREÇO:',c.endereco||'',L+1.5,H1+8.5,8.5);
+  lab('BAIRRO:',c.bairro||'',95,H1+8.5,8.5);
+  lab('CID/UF:',c.cidade||'',L+1.5,H1+12.5,8.5);
+  f('normal',8.5); tx(c.uf||'',63,H1+12.5);
+  lab('CEP:',c.cep||'',78,H1+12.5,8.5);
+  lab('TEL:',c.telefone||'',105,H1+12.5,8.5);
+  lab('F. PGTO:',p.forma_nome||'',xFp+1.5,H1+4.5,8.5);
+  lab('VENDEDOR:',vend,xFp+1.5,H1+12.5,9.5);
+
+  // cabeçalho dos itens
+  const xProd=L, xDesc=L+14, xG=98, wG=6.4, xQtd=xG+wG*10, xUnit=xQtd+9, xTot=xUnit+16.5;
+  const H3=H2+8.5;
+  ln(L,H3,R,H3);
+  ln(xDesc,H2,xDesc,H3); ln(xG,H2,xG,H3);
+  for(let k=0;k<=10;k++) ln(xG+wG*k,H2+(k>=7?4:0)+(k===10?0:0),xG+wG*k,H3);
+  ln(xG,H2+4.2,xG+wG*7,H2+4.2);
+  ln(xQtd,H2+4.2,xQtd,H3); ln(xUnit,H2+4.2,xUnit,H3); ln(xTot,H2+4.2,xTot,H3);
+  f('bold',8.5); tx('Produto',xProd+1.5,H2+4); tx('Descrição',xDesc+3,H2+5);
+  f('bolditalic',8.5); GRADE_NUM.forEach((t,k)=>t&&tx(t,xG+wG*k+wG/2,H2+3.3,{align:'center'}));
+  f('bold',8.5); GRADE_TAM.forEach((t,k)=>t&&tx(t,xG+wG*k+wG/2,H3-1.3,{align:'center'}));
+  tx('Qtd',xQtd+wG*0+4.5,H3-1.3,{align:'center'}); tx('Vr. Unit',xUnit+8.2,H3-1.3,{align:'center'}); tx('Vr. Total',(xTot+R)/2,H3-1.3,{align:'center'});
+
+  // itens
+  let y=H3; const hI=7;
   p.itens.forEach(i=>{
-    L.push('*'+i.produto_id+' - '+i.descricao+'*'+(i.cor?' ('+i.cor+')':''));
-    const g=(i.tamanhos||[]).map((t,k)=>i.grade[k]?t+':'+fmtQtd(i.grade[k]):'').filter(Boolean).join('  ');
-    if(g) L.push(g);
-    L.push(fmtQtd(i.qtde)+' un x '+brl(i.vrunit)+' = '+brl(i.total));
-    L.push('');
+    if(y+hI>B-40){ doc.addPage(); doc.rect(L,T,R-L,B-T); y=T; }
+    const y2=y+hI;
+    [xDesc,xG].forEach(x=>ln(x,y,x,y2));
+    for(let k=1;k<=10;k++) ln(xG+wG*k,y,xG+wG*k,y2);
+    ln(xUnit,y,xUnit,y2); ln(xTot,y,xTot,y2); ln(L,y2,R,y2);
+    f('normal',9); tx(i.produto_id,(xProd+xDesc)/2,y+4.5,{align:'center'});
+    f('normal',7.5); tx(String(i.descricao||'').toUpperCase().slice(0,45),xDesc+2,y+3);
+    if(i.cor){ f('bolditalic',6.8); tx(String(i.cor).toUpperCase().slice(0,50),xDesc+2,y+6); }
+    f('normal',8.5); (i.grade||[]).forEach((q,k)=>{ if(q&&k<10) tx(fmtQtd(q),xG+wG*k+wG/2,y+4.5,{align:'center'}); });
+    f('bold',8.5); tx(fmtQtd(i.qtde),xQtd+4.5,y+4.5,{align:'center'});
+    f('normal',9); tx(num2(i.vrunit),xTot-1.5,y+4.5,{align:'right'}); tx(num2(i.total),R-1.5,y+4.5,{align:'right'});
+    y=y2;
   });
-  L.push('*Total: '+brl(p.total)+'*');
-  if(p.forma_nome) L.push('Pagamento: '+p.forma_nome);
-  if(p.data_entrega) L.push('Previsão de entrega: '+fmtData(p.data_entrega));
-  if(p.observacao) L.push('Obs.: '+p.observacao);
-  return L.join('\n');
+
+  // totais e observação
+  const xTl=xUnit-12, yT=y;
+  const linhasT=[['Total Produtos','R$ '+num2(p.total)],['Total Descontos',''],['Total Geral','R$ '+num2(p.total)]];
+  linhasT.forEach((r,k)=>{ const yy=yT+4.5*(k+1); f('bold',9); tx(r[0],xTot-1.5,yy-1,{align:'right'}); f('bold',8.5); tx(r[1],R-1.5,yy-1,{align:'right'}); ln(xTl,yy,R,yy); });
+  ln(xTl,yT,xTl,yT+13.5); ln(xTot,yT,xTot,yT+13.5);
+  f('bold',9.5); const obs=doc.splitTextToSize('Observações: '+(p.observacao||''),xTl-L-4); tx(obs.slice(0,3),L+1.5,yT+5);
+  ln(L,yT+15,R,yT+15);
+  if(p.data_entrega){ f('bold',9); tx('Previsão de entrega: ',L+1.5,yT+20); const w=doc.getTextWidth('Previsão de entrega: '); f('normal',9); tx(fmtData(p.data_entrega),L+1.5+w,yT+20); }
+
+  // assinaturas
+  const yA=yT+35;
+  const lab2=(l,v,x,yy)=>{ f('bold',7.5); tx(l,x,yy); const w=doc.getTextWidth(l+' '); f('normal',7.5); tx(v,x+w,yy); };
+  ln(30,yA,84,yA); ln(108,yA,163,yA);
+  lab2('RESP:',vend,32,yA+4.5); lab2('CLIENTE:',String(c.nome||'').slice(0,40),110,yA+4.5);
+  return doc;
 }
-window.oferecerWhats=(pid)=>{
+function nomeArquivoPdf(p){
+  const c=DADOS.clientes.find(x=>x.id===p.cliente_id)||{};
+  const base=('Pedido '+(p.codped_hatus||'')+' '+(c.nome||'')).normalize('NFD').replace(/[^A-Za-z0-9 _-]/g,'').replace(/\s+/g,' ').trim();
+  return base.replace(/ /g,'_')+'.pdf';
+}
+
+window.oferecerWhats=(pid,depoisDeEnviar)=>{
   const p=LS.get('fila',[]).find(x=>x.id===pid); if(!p) return;
   const c=DADOS.clientes.find(x=>x.id===p.cliente_id);
-  sheet(`<h3>Pedido enviado ✓</h3>
-    <div class="muted" style="margin-bottom:12px">Mandar uma cópia para o WhatsApp de ${esc(c?c.nome:'cliente')}?</div>
-    <div class="field"><label>WhatsApp do cliente (com DDD)</label><input id="wa-fone" type="tel" inputmode="tel" value="${esc(c&&c.telefone||'')}" placeholder="(11) 99999-9999"></div>
-    <button class="btn" id="wa-ir" style="background:#25d366">Enviar pelo WhatsApp</button>
-    <button class="btn sec" style="margin-top:9px" onclick="fecharSheet()">Agora não</button>`);
+  sheet(`<h3>${depoisDeEnviar?'Pedido enviado ✓':'PDF do pedido'}</h3>
+    <div class="muted" style="margin-bottom:14px">Mandar o PDF do pedido para ${esc(c?c.nome:'o cliente')}. Ao tocar no botão, escolha o WhatsApp e depois o contato do cliente.${p.codped_hatus?'':'<br><br>O número do pedido aparece no PDF depois que ele entrar no Hatus. Para mandar com o número, envie de novo pela aba Enviados.'}</div>
+    <button class="btn" id="wa-ir" style="background:#25d366" disabled>Preparando PDF...</button>
+    <button class="btn sec" style="margin-top:9px" onclick="fecharSheet()">${depoisDeEnviar?'Agora não':'Fechar'}</button>`);
+  let pronto=null;
+  gerarPdfPedido(p).then(doc=>{
+    const blob=doc.output('blob'); const nome=nomeArquivoPdf(p);
+    pronto={blob,nome,file:new File([blob],nome,{type:'application/pdf'})};
+    const b=$('#wa-ir'); if(b){ b.disabled=false; b.textContent='Enviar PDF pelo WhatsApp'; }
+  }).catch(e=>{ const b=$('#wa-ir'); if(b) b.textContent='Erro ao gerar o PDF'; toast('Não foi possível gerar o PDF: '+(e.message||e),3500); });
   $('#wa-ir').onclick=()=>{
-    const n=foneWhats($('#wa-fone').value);
-    if(n.length<12){ toast('Confira o número com DDD.'); return; }
-    const url='https://wa.me/'+n+'?text='+encodeURIComponent(textoPedido(p));
-    fecharSheet(); window.location.href=url;
+    if(!pronto) return;
+    if(navigator.canShare && navigator.canShare({files:[pronto.file]})){
+      navigator.share({files:[pronto.file], title:pronto.nome}).then(()=>fecharSheet()).catch(e=>{ if(e&&e.name!=='AbortError') toast('Não foi possível compartilhar: '+(e.message||e),3500); });
+    }else{
+      const a=document.createElement('a'); a.href=URL.createObjectURL(pronto.blob); a.download=pronto.nome; document.body.appendChild(a); a.click(); a.remove();
+      toast('PDF salvo. Anexe no WhatsApp do cliente.',3500); fecharSheet();
+    }
   };
 };
 
@@ -458,7 +539,7 @@ function renderEnviados(){
     if(p.nuvem_status==='importado') pill=`<span class="pill ok">No Hatus${p.codped_hatus?' #'+p.codped_hatus:''}</span>`;
     else if(p.erro) pill='<span class="pill erro">Erro</span>';
     else if(p.status==='enviado_nuvem'||p.nuvem_status) pill='<span class="pill">Recebido</span>';
-    return `<div class="card"><div class="row" style="align-items:baseline"><div class="main"><b>${esc(c?c.nome:'Cliente')}</b><div class="muted">${p.itens.length} itens · ${fmtData((p.criado_no_app||'').slice(0,10))}</div></div><div style="text-align:right"><div style="font-weight:700">${brl(p.total)}</div>${pill}</div></div>${p.erro?`<div class="muted" style="color:var(--erro);margin-top:6px">${esc(p.erro)}</div>`:''}<button class="btn sm" style="margin-top:9px;background:#25d366" onclick="oferecerWhats('${p.id}')">WhatsApp do cliente</button></div>`;
+    return `<div class="card"><div class="row" style="align-items:baseline"><div class="main"><b>${esc(c?c.nome:'Cliente')}</b><div class="muted">${p.itens.length} itens · ${fmtData((p.criado_no_app||'').slice(0,10))}</div></div><div style="text-align:right"><div style="font-weight:700">${brl(p.total)}</div>${pill}</div></div>${p.erro?`<div class="muted" style="color:var(--erro);margin-top:6px">${esc(p.erro)}</div>`:''}<button class="btn sm" style="margin-top:9px;background:#25d366" onclick="oferecerWhats('${p.id}')">📄 PDF para o cliente</button></div>`;
   }).join('');
 }
 
