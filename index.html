@@ -205,6 +205,7 @@ async function baixarDados(){
     LS.set('dados',DADOS);
     if(DADOS.vendedor) $('#titulo').dataset.vend = DADOS.vendedor.nome;
     renderClientes();
+    syncFila();
   }catch(e){ console.warn('baixarDados',e); }
 }
 
@@ -351,7 +352,7 @@ async function enviarPedido(){
 
 let sincronizando=false;
 async function syncFila(){
-  if(sincronizando||!navigator.onLine) return;
+  if(sincronizando||!navigator.onLine||!DADOS.vendedor) return;
   const fila=LS.get('fila',[]); if(!fila.length){ atualizaFilaPill(); return; }
   sincronizando=true;
   for(const p of fila.filter(x=>x.status!=='enviado_nuvem')){
