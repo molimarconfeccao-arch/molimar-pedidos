@@ -187,8 +187,9 @@ async function iniciar(){
 }
 async function baixarDados(){
   try{
+    const { data:{ user } } = await sb.auth.getUser();
     const [v,cli,prod,gr,fp,cc] = await Promise.all([
-      sb.from('vendedores').select('*').maybeSingle(),
+      sb.from('vendedores').select('*').eq('user_id', user.id).maybeSingle(),
       sb.from('clientes').select('*').order('nome'),
       sb.from('produtos').select('*').eq('ativo',true).order('descricao'),
       sb.from('grupos').select('*'),
@@ -334,6 +335,7 @@ window.removerItem=(idx)=>{ carrinho.itens.splice(idx,1); salvarCarrinho(); fech
 async function enviarPedido(){
   const fp=Number($('#ped-fp').value), entrega=$('#ped-entrega').value, obs=$('#ped-obs').value.trim();
   if(!fp){ toast('Escolha a forma de pagamento.'); return; }
+  if(!DADOS.vendedor){ toast('Seu login não está ligado a um vendedor. Fale com o escritório.'); return; }
   const pedido={ id:uuid(), vendedor_id:DADOS.vendedor?DADOS.vendedor.id:null, cliente_id:carrinho.cliente,
     forma_pgto_id:fp, data_entrega:entrega||null, observacao:obs||null, total:+totalCarrinho().toFixed(2),
     criado_no_app:new Date().toISOString(),
@@ -352,7 +354,8 @@ async function syncFila(){
   if(sincronizando||!navigator.onLine) return;
   const fila=LS.get('fila',[]); if(!fila.length){ atualizaFilaPill(); return; }
   sincronizando=true;
-  for(const p of fila.filter(x=>x.status!=='importado')){
+  for(const p of fila.filter(x=>x.status!=='enviado_nuvem')){
+    p.erro=null; if(!p.vendedor_id && DADOS.vendedor) p.vendedor_id=DADOS.vendedor.id;
     try{
       const { error:e1 } = await sb.from('pedidos_app').insert({ id:p.id, vendedor_id:p.vendedor_id, cliente_id:p.cliente_id, forma_pgto_id:p.forma_pgto_id, data_entrega:p.data_entrega, observacao:p.observacao, total:p.total, criado_no_app:p.criado_no_app });
       if(e1 && !String(e1.message||'').match(/duplicate|already exists/i)) throw e1;
