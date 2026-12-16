@@ -340,8 +340,7 @@ function abrirCarrinho(){
   }).join('');
   const fp=DADOS.formas.map(f=>`<option value="${f.id}">${esc(f.nome)}</option>`).join('');
   const hoje=new Date(); const d30=new Date(hoje.getTime()+30*864e5).toISOString().slice(0,10);
-  sheet(`<div class="row" style="margin-bottom:4px"><button class="btn sec sm" onclick="voltarProdutos()">‹ Voltar</button><h3 style="flex:1;margin:0">Pedido · ${esc(c?c.nome:'')}</h3></div>
-    <div style="height:10px"></div>${its}
+  sheet(`<h3>Pedido · ${esc(c?c.nome:'')}</h3>${its}
     <button class="btn sec" style="margin:4px 0 14px" onclick="voltarProdutos()">+ Adicionar mais produtos</button>
     <div class="field" style="margin-top:6px"><label>Forma de pagamento</label><select id="ped-fp">${fp}</select></div>
     <div class="field"><label>Previsão de entrega</label><input id="ped-entrega" type="date" value="${d30}"></div>
