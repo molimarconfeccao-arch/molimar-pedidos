@@ -58,8 +58,11 @@ label{display:block;font-size:13px;color:var(--sub);margin:0 0 6px 2px}
 .emptystate .big{font-size:38px;margin-bottom:10px}
 .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:4px;margin-top:6px}
 .gcel{text-align:center;min-width:0}
-.gcel label{text-align:center;margin-bottom:3px;font-weight:700;color:var(--txt);font-size:11px;margin-left:0}
-.gcel input{padding:10px 0;text-align:center;font-weight:700;font-size:15px;border-radius:8px;-moz-appearance:textfield}
+.gcel label{text-align:center;margin:0 0 4px 0;font-weight:800;color:#fff;background:var(--azul);font-size:12px;padding:5px 0;border-radius:7px;letter-spacing:.3px}
+.gcel input{padding:10px 0;text-align:center;font-weight:800;font-size:16px;border-radius:8px;border:2px solid #c9cfe4;-moz-appearance:textfield}
+.gcel input:focus{border-color:var(--rosa);box-shadow:0 0 0 3px rgba(194,24,91,.18)}
+.gcel input.tem{background:#fde7ef;border-color:var(--rosa);color:var(--rosa)}
+.grade-box{background:#f3f5fb;border:1px solid var(--linha);border-radius:12px;padding:8px 6px}
 .gcel input::-webkit-outer-spin-button,.gcel input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .cores{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0}
 .cor{padding:7px 13px;border-radius:999px;border:1.5px solid var(--linha);background:#fff;font-size:14px}
@@ -291,7 +294,7 @@ window.abrirProduto = (prodId)=>{
     <div class="row" style="margin-bottom:6px"><button class="btn sec sm" onclick="voltarBusca()">‹ Voltar</button><h3 style="margin:0;flex:1;min-width:0">${p.id} - ${esc(p.descricao)}</h3></div>
     <div class="muted" style="margin-bottom:10px">${brl(p.preco)} por un</div>
     <label>Quantidades por tamanho</label>
-    <div class="grade" style="grid-template-columns:repeat(${tamanhos.length},minmax(0,1fr))">${tamanhos.map((t,i)=>`<div class="gcel"><label>${esc(t)}</label><input type="number" inputmode="numeric" min="0" data-g="${i}" placeholder="0" enterkeyhint="next"></div>`).join('')}</div>
+    <div class="grade grade-box" style="grid-template-columns:repeat(${tamanhos.length},minmax(0,1fr))">${tamanhos.map((t,i)=>`<div class="gcel"><label>${esc(t)}</label><input type="number" inputmode="numeric" min="0" data-g="${i}" placeholder="0" enterkeyhint="next"></div>`).join('')}</div>
     <div class="field" style="margin-top:14px"><label>Observação</label>
       <input id="cor-livre" placeholder="" autocomplete="off" autocapitalize="characters" enterkeyhint="done" style="text-transform:uppercase">
     </div>
@@ -299,7 +302,7 @@ window.abrirProduto = (prodId)=>{
     <div class="row" style="margin:6px 0 2px"><div class="main muted">Total do item</div><div class="big-num" id="pv-total">R$ 0,00</div></div>
     <button class="btn" id="pv-add" style="margin-top:12px">Adicionar ao pedido</button>
   `);
-  const calc=()=>{ let q=0; document.querySelectorAll('.grade input').forEach(i=>q+=Number(i.value)||0); const u=Number($('#pv-unit').value)||0; $('#pv-total').textContent=brl(q*u); return {q,u}; };
+  const calc=()=>{ let q=0; document.querySelectorAll('.grade input').forEach(i=>{ q+=Number(i.value)||0; i.classList.toggle('tem',(Number(i.value)||0)>0); }); const u=Number($('#pv-unit').value)||0; $('#pv-total').textContent=brl(q*u); return {q,u}; };
   document.querySelectorAll('.grade input, #pv-unit').forEach(i=>i.oninput=calc);
   const gin=[...document.querySelectorAll('.grade input')];
   gin.forEach((inp,k)=>inp.onkeydown=(e)=>{ if(e.key!=='Enter') return; e.preventDefault(); if(k<gin.length-1) gin[k+1].focus(); else $('#cor-livre').focus(); });
@@ -351,7 +354,14 @@ function abrirCarrinho(){
     <div class="row" style="justify-content:space-between;margin:2px 0"><div class="main muted">Desconto</div><div id="ped-desc-mostra">${brl(0)}</div></div>
     <div class="row" style="justify-content:space-between;margin:4px 0 12px"><div class="main"><b>Total</b></div><div class="big-num" id="ped-total">${brl(totalCarrinho())}</div></div>
     <button class="btn sec" id="ped-verpdf" style="margin-bottom:9px">👁 Ver PDF antes de enviar</button>
-    <button class="btn rosa" id="ped-enviar">Enviar pedido</button>`,true);
+    <div class="row" style="gap:9px"><button class="btn" id="ped-cancelar" style="flex:1;background:#fff;color:var(--erro);border:2px solid var(--erro)">Cancelar</button><button class="btn rosa" id="ped-enviar" style="flex:2">Enviar pedido</button></div>`,true);
+  let confirmaCancelar=null;
+  $('#ped-cancelar').onclick=()=>{
+    const b=$('#ped-cancelar');
+    if(!confirmaCancelar){ b.textContent='Toque de novo p/ cancelar'; b.style.background='var(--erro)'; b.style.color='#fff';
+      confirmaCancelar=setTimeout(()=>{ confirmaCancelar=null; const x=$('#ped-cancelar'); if(x){ x.textContent='Cancelar'; x.style.background='#fff'; x.style.color='var(--erro)'; } },3500); return; }
+    clearTimeout(confirmaCancelar); cancelarPedido();
+  };
   $('#ped-verpdf').onclick=async()=>{
     const b=$('#ped-verpdf'); b.disabled=true; b.textContent='Gerando PDF...';
     try{ const pr=montarPedido(); const doc=await gerarPdfPedido(pr); verPdf(doc.output('blob'),'Previa_'+nomeArquivoPdf(pr)); }
@@ -364,6 +374,10 @@ function abrirCarrinho(){
   $('#ped-enviar').onclick=enviarPedido;
 }
 window.removerItem=(idx)=>{ carrinho.itens.splice(idx,1); salvarCarrinho(); fecharSheet(); if(carrinho.itens.length) abrirCarrinho(); renderProdutos(); atualizaCarrinhoBar(); };
+window.cancelarPedido=()=>{
+  carrinho={cliente:null,itens:[]}; salvarCarrinho(); fecharSheet(); atualizaCarrinhoBar();
+  mostrarTab('clientes',true); toast('Pedido cancelado.');
+};
 window.voltarProdutos=()=>{ fecharSheet(); if($('#tab-pedido').classList.contains('hidden') && carrinho.cliente) novoPedido(carrinho.cliente); else { $('#busca-prod').value=''; renderProdutos(); $('#busca-prod').focus(); } };
 
 // desconto no total do pedido: em % ou em R$ (um ou outro)
