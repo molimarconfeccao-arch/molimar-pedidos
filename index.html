@@ -42,7 +42,10 @@ label{display:block;font-size:13px;color:var(--sub);margin:0 0 6px 2px}
 .listitem .nome{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .listitem .sub{font-size:13px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chev{color:#c3c6d4;font-size:20px}
-.search{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 6px}
+.search{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 8px}
+.search input{border:2px solid var(--azul);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%231f2d5c' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center;padding:15px 14px 15px 44px;font-size:17px;font-weight:600;box-shadow:0 3px 12px rgba(31,45,92,.15)}
+.search input::placeholder{color:#6b7395;font-weight:500}
+.search input:focus{border-color:var(--rosa);box-shadow:0 0 0 4px rgba(194,24,91,.15)}
 .pill{display:inline-block;padding:4px 10px;border-radius:999px;background:#eef0f7;color:var(--azul);font-size:12px;font-weight:600}
 .pill.ok{background:#e6f4ea;color:var(--ok)}
 .pill.erro{background:#fdeaea;color:var(--erro)}
@@ -53,10 +56,11 @@ label{display:block;font-size:13px;color:var(--sub);margin:0 0 6px 2px}
 .tabbar .ic{font-size:21px;line-height:1}
 .emptystate{text-align:center;color:var(--sub);padding:50px 20px}
 .emptystate .big{font-size:38px;margin-bottom:10px}
-.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:8px;margin-top:8px}
-.gcel{text-align:center}
-.gcel label{text-align:center;margin-bottom:3px;font-weight:600;color:var(--txt);font-size:12px}
-.gcel input{padding:10px 4px;text-align:center;font-weight:600}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:4px;margin-top:6px}
+.gcel{text-align:center;min-width:0}
+.gcel label{text-align:center;margin-bottom:3px;font-weight:700;color:var(--txt);font-size:11px;margin-left:0}
+.gcel input{padding:10px 0;text-align:center;font-weight:700;font-size:15px;border-radius:8px;-moz-appearance:textfield}
+.gcel input::-webkit-outer-spin-button,.gcel input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .cores{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0}
 .cor{padding:7px 13px;border-radius:999px;border:1.5px solid var(--linha);background:#fff;font-size:14px}
 .cor.on{border-color:var(--azul);background:var(--azul);color:#fff}
@@ -108,14 +112,14 @@ a{color:var(--azul)}
 
   <!-- CLIENTES -->
   <div id="tab-clientes" class="wrap">
-    <div class="search"><input id="busca-cli" placeholder="Buscar cliente..."></div>
+    <div class="search"><input id="busca-cli" placeholder="Buscar cliente" autocomplete="off"></div>
     <div id="lista-clientes"></div>
   </div>
 
   <!-- NOVO PEDIDO: produtos -->
   <div id="tab-pedido" class="wrap hidden">
     <div class="card" style="padding:11px 14px"><div class="row"><div class="main" style="flex:1"><div class="muted">Cliente</div><div id="ped-cliente" style="font-weight:600"></div></div></div></div>
-    <div class="search"><input id="busca-prod" placeholder="Buscar produto..."></div>
+    <div class="search"><input id="busca-prod" placeholder="Buscar produto (código ou nome)" autocomplete="off"></div>
     <div id="lista-produtos"></div>
   </div>
 
@@ -264,7 +268,7 @@ function renderProdutos(){
   const el=$('#lista-produtos');
   el.innerHTML = lista.slice(0,300).map(p=>{
     const n=qtdNoCarrinho(p.id);
-    return `<div class="listitem" onclick="abrirProduto(${p.id})"><div class="main"><div class="nome">${esc(p.descricao)}</div><div class="sub">#${p.id}${p.referencia?' · '+esc(p.referencia):''} · ${brl(p.preco)}</div></div>${n?`<span class="pill ok">${n} un</span>`:''}<span class="chev">›</span></div>`;
+    return `<div class="listitem" onclick="abrirProduto(${p.id})"><div class="main"><div class="nome"><span style="color:var(--azul2)">${p.id}</span> - ${esc(p.descricao)}</div><div class="sub">${p.referencia?esc(p.referencia)+' · ':''}${brl(p.preco)}</div></div>${n?`<span class="pill ok">${n} un</span>`:''}<span class="chev">›</span></div>`;
   }).join('') || '<div class="emptystate"><div class="big">📦</div>Nenhum produto.</div>';
 }
 $('#busca-prod').oninput = renderProdutos;
@@ -279,14 +283,15 @@ $('#busca-prod').onkeydown = (e)=>{
   if(alvo) abrirProduto(alvo.id);
 };
 
+window.voltarBusca=()=>{ fecharSheet(); const b=$('#busca-prod'); b.focus(); b.select(); };
 window.abrirProduto = (prodId)=>{
   const p=DADOS.produtos.find(x=>x.id===prodId); if(!p) return;
   const g=DADOS.grupos[p.grupo_id]; const tamanhos=(g&&g.tamanhos&&g.tamanhos.length)?g.tamanhos:['Único'];
   sheet(`
-    <h3>${esc(p.descricao)}</h3>
-    <div class="muted" style="margin-bottom:10px">#${p.id} · ${brl(p.preco)} por un</div>
+    <div class="row" style="margin-bottom:6px"><button class="btn sec sm" onclick="voltarBusca()">‹ Voltar</button><h3 style="margin:0;flex:1;min-width:0">${p.id} - ${esc(p.descricao)}</h3></div>
+    <div class="muted" style="margin-bottom:10px">${brl(p.preco)} por un</div>
     <label>Quantidades por tamanho</label>
-    <div class="grade">${tamanhos.map((t,i)=>`<div class="gcel"><label>${esc(t)}</label><input type="number" inputmode="numeric" min="0" data-g="${i}" placeholder="0" enterkeyhint="next"></div>`).join('')}</div>
+    <div class="grade" style="grid-template-columns:repeat(${tamanhos.length},minmax(0,1fr))">${tamanhos.map((t,i)=>`<div class="gcel"><label>${esc(t)}</label><input type="number" inputmode="numeric" min="0" data-g="${i}" placeholder="0" enterkeyhint="next"></div>`).join('')}</div>
     <div class="field" style="margin-top:14px"><label>Observação</label>
       <input id="cor-livre" placeholder="" autocomplete="off" autocapitalize="characters" enterkeyhint="done" style="text-transform:uppercase">
     </div>
@@ -326,7 +331,7 @@ function abrirCarrinho(){
   const c=DADOS.clientes.find(x=>x.id===carrinho.cliente);
   const its=carrinho.itens.map((i,idx)=>{
     const g=i.tamanhos.map((t,k)=>i.grade[k]?`${t}:${fmtQtd(i.grade[k])}`:'').filter(Boolean).join('  ');
-    return `<div class="itemcart"><div class="top"><div class="d">${esc(i.descricao)}</div><div>${brl(i.total)}</div></div>
+    return `<div class="itemcart"><div class="top"><div class="d">${i.produto_id} - ${esc(i.descricao)}</div><div>${brl(i.total)}</div></div>
       <div class="muted" style="margin-top:3px">${i.cor?esc(i.cor)+' · ':''}${fmtQtd(i.qtde)} un × ${brl(i.vrunit)}</div>
       <div class="muted" style="margin-top:3px">${g}</div>
       <button class="btn sec sm" style="margin-top:8px" onclick="removerItem(${idx})">Remover</button></div>`;
@@ -345,7 +350,14 @@ function abrirCarrinho(){
     <div class="row" style="justify-content:space-between;margin:2px 0"><div class="main muted">Subtotal</div><div>${brl(totalCarrinho())}</div></div>
     <div class="row" style="justify-content:space-between;margin:2px 0"><div class="main muted">Desconto</div><div id="ped-desc-mostra">${brl(0)}</div></div>
     <div class="row" style="justify-content:space-between;margin:4px 0 12px"><div class="main"><b>Total</b></div><div class="big-num" id="ped-total">${brl(totalCarrinho())}</div></div>
+    <button class="btn sec" id="ped-verpdf" style="margin-bottom:9px">👁 Ver PDF antes de enviar</button>
     <button class="btn rosa" id="ped-enviar">Enviar pedido</button>`,true);
+  $('#ped-verpdf').onclick=async()=>{
+    const b=$('#ped-verpdf'); b.disabled=true; b.textContent='Gerando PDF...';
+    try{ const pr=montarPedido(); const doc=await gerarPdfPedido(pr); verPdf(doc.output('blob'),'Previa_'+nomeArquivoPdf(pr)); }
+    catch(e){ toast('Não foi possível gerar o PDF: '+(e.message||e),3500); }
+    b.disabled=false; b.textContent='👁 Ver PDF antes de enviar';
+  };
   const atualizaDesc=()=>{ const d=calcDesconto(); $('#ped-desc-mostra').textContent=(d.valor?'− ':'')+brl(d.valor)+(d.valor?' ('+d.pct.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%)':''); $('#ped-total').textContent=brl(d.liquido); };
   $('#ped-desc-pct').oninput=()=>{ if($('#ped-desc-pct').value) $('#ped-desc-vlr').value=''; atualizaDesc(); };
   $('#ped-desc-vlr').oninput=()=>{ if($('#ped-desc-vlr').value) $('#ped-desc-pct').value=''; atualizaDesc(); };
@@ -364,18 +376,26 @@ function calcDesconto(){
   return { subtotal:sub, valor, pct, liquido:+(sub-valor).toFixed(2), porPct:pctIn>0 };
 }
 
-async function enviarPedido(){
+// monta o pedido com o que está na tela (usado para enviar e para a prévia do PDF)
+function montarPedido(){
   const fp=Number($('#ped-fp').value), entrega=$('#ped-entrega').value, obs=$('#ped-obs').value.trim();
-  if(!fp){ toast('Escolha a forma de pagamento.'); return; }
   const desc=calcDesconto();
-  if(desc.valor>0 && desc.liquido<=0){ toast('O desconto não pode ser igual ou maior que o total.'); return; }
-  if(!DADOS.vendedor){ toast('Seu login não está ligado a um vendedor. Fale com o escritório.'); return; }
   const pedido={ id:uuid(), vendedor_id:DADOS.vendedor?DADOS.vendedor.id:null, cliente_id:carrinho.cliente,
     forma_pgto_id:fp, data_entrega:entrega||null, observacao:obs||null, total:desc.liquido, subtotal:desc.subtotal, desconto:desc.valor, desconto_pct:desc.pct,
     criado_no_app:new Date().toISOString(),
     itens:carrinho.itens.map((i,k)=>({ seq:k+1, produto_id:i.produto_id, descricao:i.descricao, cor:i.cor||'', grade:i.grade, qtde:i.qtde, vrunit:i.vrunit, total:i.total })) };
   const fpObj=DADOS.formas.find(f=>f.id===fp); pedido.forma_nome=fpObj?fpObj.nome:'';
   pedido.itens.forEach((it,k)=>it.tamanhos=carrinho.itens[k].tamanhos||[]);
+  return pedido;
+}
+
+async function enviarPedido(){
+  const fp=Number($('#ped-fp').value), entrega=$('#ped-entrega').value, obs=$('#ped-obs').value.trim();
+  if(!fp){ toast('Escolha a forma de pagamento.'); return; }
+  const desc=calcDesconto();
+  if(desc.valor>0 && desc.liquido<=0){ toast('O desconto não pode ser igual ou maior que o total.'); return; }
+  if(!DADOS.vendedor){ toast('Seu login não está ligado a um vendedor. Fale com o escritório.'); return; }
+  const pedido=montarPedido();
   const fila=LS.get('fila',[]); fila.push(pedido); LS.set('fila',fila);
   carrinho={cliente:null,itens:[]}; salvarCarrinho();
   fecharSheet(); atualizaFilaPill();
@@ -474,7 +494,6 @@ async function gerarPdfPedido(p){
   ln(xTl,yT,xTl,yT+13.5); ln(xTot,yT,xTot,yT+13.5);
   f('bold',9.5); const obs=doc.splitTextToSize('Observações: '+(p.observacao||''),xTl-L-4); tx(obs.slice(0,3),L+1.5,yT+5);
   ln(L,yT+15,R,yT+15);
-  if(p.data_entrega){ f('bold',9); tx('Previsão de entrega: ',L+1.5,yT+20); const w=doc.getTextWidth('Previsão de entrega: '); f('normal',9); tx(fmtData(p.data_entrega),L+1.5+w,yT+20); }
 
   // assinaturas
   const yA=yT+35;
