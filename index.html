@@ -287,8 +287,8 @@ window.abrirProduto = (prodId)=>{
     <div class="muted" style="margin-bottom:10px">#${p.id} · ${brl(p.preco)} por un</div>
     <label>Quantidades por tamanho</label>
     <div class="grade">${tamanhos.map((t,i)=>`<div class="gcel"><label>${esc(t)}</label><input type="number" inputmode="numeric" min="0" data-g="${i}" placeholder="0" enterkeyhint="next"></div>`).join('')}</div>
-    <div class="field" style="margin-top:14px"><label>Cor</label>
-      <input id="cor-livre" placeholder="digite a cor" autocomplete="off" autocapitalize="characters" enterkeyhint="done" style="text-transform:uppercase">
+    <div class="field" style="margin-top:14px"><label>Observação</label>
+      <input id="cor-livre" placeholder="" autocomplete="off" autocapitalize="characters" enterkeyhint="done" style="text-transform:uppercase">
     </div>
     <div class="field" style="margin-top:14px"><label>Preço unitário</label><input id="pv-unit" type="number" inputmode="decimal" step="0.01" value="${Number(p.preco).toFixed(2)}"></div>
     <div class="row" style="margin:6px 0 2px"><div class="main muted">Total do item</div><div class="big-num" id="pv-total">R$ 0,00</div></div>
@@ -338,19 +338,40 @@ function abrirCarrinho(){
     <div class="field" style="margin-top:6px"><label>Forma de pagamento</label><select id="ped-fp">${fp}</select></div>
     <div class="field"><label>Previsão de entrega</label><input id="ped-entrega" type="date" value="${d30}"></div>
     <div class="field"><label>Observação (opcional)</label><textarea id="ped-obs" rows="2" placeholder="ex.: separar por cor"></textarea></div>
-    <div class="row" style="margin:4px 0 12px"><div class="main"><b>Total</b></div><div class="big-num">${brl(totalCarrinho())}</div></div>
+    <div class="row" style="gap:10px">
+      <div class="field" style="flex:1"><label>Desconto (%)</label><input id="ped-desc-pct" type="number" inputmode="decimal" min="0" max="100" step="0.01" placeholder="0"></div>
+      <div class="field" style="flex:1"><label>Desconto (R$)</label><input id="ped-desc-vlr" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
+    </div>
+    <div class="row" style="justify-content:space-between;margin:2px 0"><div class="main muted">Subtotal</div><div>${brl(totalCarrinho())}</div></div>
+    <div class="row" style="justify-content:space-between;margin:2px 0"><div class="main muted">Desconto</div><div id="ped-desc-mostra">${brl(0)}</div></div>
+    <div class="row" style="justify-content:space-between;margin:4px 0 12px"><div class="main"><b>Total</b></div><div class="big-num" id="ped-total">${brl(totalCarrinho())}</div></div>
     <button class="btn rosa" id="ped-enviar">Enviar pedido</button>`,true);
+  const atualizaDesc=()=>{ const d=calcDesconto(); $('#ped-desc-mostra').textContent=(d.valor?'− ':'')+brl(d.valor)+(d.valor?' ('+d.pct.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%)':''); $('#ped-total').textContent=brl(d.liquido); };
+  $('#ped-desc-pct').oninput=()=>{ if($('#ped-desc-pct').value) $('#ped-desc-vlr').value=''; atualizaDesc(); };
+  $('#ped-desc-vlr').oninput=()=>{ if($('#ped-desc-vlr').value) $('#ped-desc-pct').value=''; atualizaDesc(); };
   $('#ped-enviar').onclick=enviarPedido;
 }
 window.removerItem=(idx)=>{ carrinho.itens.splice(idx,1); salvarCarrinho(); fecharSheet(); if(carrinho.itens.length) abrirCarrinho(); renderProdutos(); atualizaCarrinhoBar(); };
 window.voltarProdutos=()=>{ fecharSheet(); if($('#tab-pedido').classList.contains('hidden') && carrinho.cliente) novoPedido(carrinho.cliente); else { $('#busca-prod').value=''; renderProdutos(); $('#busca-prod').focus(); } };
 
+// desconto no total do pedido: em % ou em R$ (um ou outro)
+function calcDesconto(){
+  const sub=+totalCarrinho().toFixed(2);
+  const pctIn=Number(($('#ped-desc-pct')||{}).value)||0, vlrIn=Number(($('#ped-desc-vlr')||{}).value)||0;
+  let valor=0, pct=0;
+  if(pctIn>0){ pct=Math.min(pctIn,100); valor=+(sub*pct/100).toFixed(2); }
+  else if(vlrIn>0){ valor=+Math.min(vlrIn,sub).toFixed(2); pct=sub?+(valor/sub*100).toFixed(4):0; }
+  return { subtotal:sub, valor, pct, liquido:+(sub-valor).toFixed(2), porPct:pctIn>0 };
+}
+
 async function enviarPedido(){
   const fp=Number($('#ped-fp').value), entrega=$('#ped-entrega').value, obs=$('#ped-obs').value.trim();
   if(!fp){ toast('Escolha a forma de pagamento.'); return; }
+  const desc=calcDesconto();
+  if(desc.valor>0 && desc.liquido<=0){ toast('O desconto não pode ser igual ou maior que o total.'); return; }
   if(!DADOS.vendedor){ toast('Seu login não está ligado a um vendedor. Fale com o escritório.'); return; }
   const pedido={ id:uuid(), vendedor_id:DADOS.vendedor?DADOS.vendedor.id:null, cliente_id:carrinho.cliente,
-    forma_pgto_id:fp, data_entrega:entrega||null, observacao:obs||null, total:+totalCarrinho().toFixed(2),
+    forma_pgto_id:fp, data_entrega:entrega||null, observacao:obs||null, total:desc.liquido, subtotal:desc.subtotal, desconto:desc.valor, desconto_pct:desc.pct,
     criado_no_app:new Date().toISOString(),
     itens:carrinho.itens.map((i,k)=>({ seq:k+1, produto_id:i.produto_id, descricao:i.descricao, cor:i.cor||'', grade:i.grade, qtde:i.qtde, vrunit:i.vrunit, total:i.total })) };
   const fpObj=DADOS.formas.find(f=>f.id===fp); pedido.forma_nome=fpObj?fpObj.nome:'';
@@ -447,7 +468,8 @@ async function gerarPdfPedido(p){
 
   // totais e observação
   const xTl=xUnit-12, yT=y;
-  const linhasT=[['Total Produtos','R$ '+num2(p.total)],['Total Descontos',''],['Total Geral','R$ '+num2(p.total)]];
+  const sub=p.subtotal!=null?p.subtotal:p.itens.reduce((a,i)=>a+(Number(i.total)||0),0);
+  const linhasT=[['Total Produtos','R$ '+num2(sub)],['Total Descontos',p.desconto?'R$ '+num2(p.desconto):''],['Total Geral','R$ '+num2(p.total)]];
   linhasT.forEach((r,k)=>{ const yy=yT+4.5*(k+1); f('bold',9); tx(r[0],xTot-1.5,yy-1,{align:'right'}); f('bold',8.5); tx(r[1],R-1.5,yy-1,{align:'right'}); ln(xTl,yy,R,yy); });
   ln(xTl,yT,xTl,yT+13.5); ln(xTot,yT,xTot,yT+13.5);
   f('bold',9.5); const obs=doc.splitTextToSize('Observações: '+(p.observacao||''),xTl-L-4); tx(obs.slice(0,3),L+1.5,yT+5);
@@ -539,7 +561,7 @@ async function syncFila(){
   for(const p of fila.filter(x=>x.status!=='enviado_nuvem')){
     p.erro=null; if(!p.vendedor_id && DADOS.vendedor) p.vendedor_id=DADOS.vendedor.id;
     try{
-      const { error:e1 } = await sb.from('pedidos_app').insert({ id:p.id, vendedor_id:p.vendedor_id, cliente_id:p.cliente_id, forma_pgto_id:p.forma_pgto_id, data_entrega:p.data_entrega, observacao:p.observacao, total:p.total, criado_no_app:p.criado_no_app });
+      const { error:e1 } = await sb.from('pedidos_app').insert({ id:p.id, vendedor_id:p.vendedor_id, cliente_id:p.cliente_id, forma_pgto_id:p.forma_pgto_id, data_entrega:p.data_entrega, observacao:p.observacao, total:p.total, desconto:p.desconto||0, desconto_pct:p.desconto_pct||0, criado_no_app:p.criado_no_app });
       if(e1 && !String(e1.message||'').match(/duplicate|already exists/i)) throw e1;
       const linhas=p.itens.map(i=>({ pedido_id:p.id, seq:i.seq, produto_id:i.produto_id, descricao:i.descricao, cor:i.cor, grade:i.grade, qtde:i.qtde, vrunit:i.vrunit, total:i.total }));
       const { error:e2 } = await sb.from('pedidos_app_itens').insert(linhas);
