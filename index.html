@@ -282,34 +282,27 @@ $('#busca-prod').onkeydown = (e)=>{
 window.abrirProduto = (prodId)=>{
   const p=DADOS.produtos.find(x=>x.id===prodId); if(!p) return;
   const g=DADOS.grupos[p.grupo_id]; const tamanhos=(g&&g.tamanhos&&g.tamanhos.length)?g.tamanhos:['Único'];
-  const sugCliente=(DADOS.coresCli[carrinho.cliente]||{})[prodId];
-  let cores=(p.cores||[]).slice(0,12);
-  if(sugCliente && !cores.includes(sugCliente)) cores.unshift(sugCliente);
-  const corSel = sugCliente || '';
   sheet(`
     <h3>${esc(p.descricao)}</h3>
     <div class="muted" style="margin-bottom:10px">#${p.id} · ${brl(p.preco)} por un</div>
-    <div class="field"><label>Cor</label>
-      <div class="cores" id="cores-box">${cores.map(c=>`<button type="button" class="cor${c===corSel?' on':''}" data-cor="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-      <input id="cor-livre" placeholder="ou digite a cor" value="${esc(corSel)}">
-    </div>
     <label>Quantidades por tamanho</label>
-    <div class="grade">${tamanhos.map((t,i)=>`<div class="gcel"><label>${esc(t)}</label><input type="number" inputmode="numeric" min="0" data-g="${i}" placeholder="0" enterkeyhint="${i<tamanhos.length-1?'next':'done'}"></div>`).join('')}</div>
+    <div class="grade">${tamanhos.map((t,i)=>`<div class="gcel"><label>${esc(t)}</label><input type="number" inputmode="numeric" min="0" data-g="${i}" placeholder="0" enterkeyhint="next"></div>`).join('')}</div>
+    <div class="field" style="margin-top:14px"><label>Cor</label>
+      <input id="cor-livre" placeholder="digite a cor" autocomplete="off" autocapitalize="characters" enterkeyhint="done" style="text-transform:uppercase">
+    </div>
     <div class="field" style="margin-top:14px"><label>Preço unitário</label><input id="pv-unit" type="number" inputmode="decimal" step="0.01" value="${Number(p.preco).toFixed(2)}"></div>
     <div class="row" style="margin:6px 0 2px"><div class="main muted">Total do item</div><div class="big-num" id="pv-total">R$ 0,00</div></div>
     <button class="btn" id="pv-add" style="margin-top:12px">Adicionar ao pedido</button>
   `);
-  const box=$('#cores-box');
-  box.querySelectorAll('.cor').forEach(b=>b.onclick=()=>{ box.querySelectorAll('.cor').forEach(x=>x.classList.remove('on')); b.classList.add('on'); $('#cor-livre').value=b.dataset.cor; });
-  $('#cor-livre').oninput=()=>box.querySelectorAll('.cor').forEach(x=>x.classList.toggle('on',x.dataset.cor===$('#cor-livre').value));
   const calc=()=>{ let q=0; document.querySelectorAll('.grade input').forEach(i=>q+=Number(i.value)||0); const u=Number($('#pv-unit').value)||0; $('#pv-total').textContent=brl(q*u); return {q,u}; };
   document.querySelectorAll('.grade input, #pv-unit').forEach(i=>i.oninput=calc);
   const gin=[...document.querySelectorAll('.grade input')];
-  gin.forEach((inp,k)=>inp.onkeydown=(e)=>{ if(e.key!=='Enter') return; e.preventDefault(); if(k<gin.length-1) gin[k+1].focus(); else $('#pv-add').click(); });
+  gin.forEach((inp,k)=>inp.onkeydown=(e)=>{ if(e.key!=='Enter') return; e.preventDefault(); if(k<gin.length-1) gin[k+1].focus(); else $('#cor-livre').focus(); });
+  $('#cor-livre').onkeydown=(e)=>{ if(e.key!=='Enter') return; e.preventDefault(); $('#pv-add').click(); };
   if(gin[0]) gin[0].focus();
   $('#pv-add').onclick=()=>{
     const {q,u}=calc(); if(q<=0){ toast('Informe a quantidade.'); return; }
-    const cor=($('#cor-livre').value||'').trim();
+    const cor=($('#cor-livre').value||'').trim().toUpperCase();
     const grade=tamanhos.map((t,i)=>Number(document.querySelectorAll('.grade input')[i].value)||0);
     carrinho.itens.push({ produto_id:p.id, descricao:p.descricao, cor, tamanhos, grade, qtde:q, vrunit:u, total:+(q*u).toFixed(2) });
     carrinho.itens[carrinho.itens.length-1].tamanhos=tamanhos;
