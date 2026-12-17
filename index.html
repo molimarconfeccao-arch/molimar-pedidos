@@ -474,18 +474,58 @@ function nomeArquivoPdf(p){
   return base.replace(/ /g,'_')+'.pdf';
 }
 
+// visualizador de PDF dentro do app (funciona igual no Android e no iPhone)
+let _pdfjs=null;
+function carregarPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(_pdfjs) return _pdfjs;
+  _pdfjs=new Promise((ok,erro)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+    s.onload=()=>{ window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'; ok(window.pdfjsLib); };
+    s.onerror=()=>{_pdfjs=null;erro(new Error('sem internet para abrir o PDF'));}; document.head.appendChild(s); });
+  return _pdfjs;
+}
+window.verPdf=async(blob,nome)=>{
+  const ov=document.createElement('div'); ov.id='pdf-viewer';
+  ov.style.cssText='position:fixed;inset:0;z-index:200;background:#525659;display:flex;flex-direction:column';
+  ov.innerHTML=`<div style="display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;background:var(--azul,#1f2d5c);color:#fff">
+      <button class="btn sec sm" id="pv-fechar" style="width:auto">✕ Fechar</button>
+      <div style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(nome||'Pedido.pdf')}</div>
+      <button class="btn sec sm" id="pv-menos" style="width:auto">−</button><button class="btn sec sm" id="pv-mais" style="width:auto">+</button></div>
+    <div id="pv-corpo" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px"><div style="color:#fff;text-align:center;margin-top:40px">Abrindo PDF...</div></div>`;
+  document.body.appendChild(ov);
+  $('#pv-fechar').onclick=()=>ov.remove();
+  let zoom=1, paginas=[];
+  const desenhar=()=>paginas.forEach(c=>{ c.style.width=(100*zoom)+'%'; });
+  $('#pv-mais').onclick=()=>{ zoom=Math.min(3,zoom+0.5); desenhar(); };
+  $('#pv-menos').onclick=()=>{ zoom=Math.max(1,zoom-0.5); desenhar(); };
+  try{
+    const lib=await carregarPdfJs();
+    const pdf=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
+    const corpo=$('#pv-corpo'); if(!corpo) return; corpo.innerHTML='';
+    for(let n=1;n<=pdf.numPages;n++){
+      const pg=await pdf.getPage(n); const vp=pg.getViewport({scale:3});
+      const cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
+      cv.style.cssText='display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)';
+      await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+      corpo.appendChild(cv); paginas.push(cv);
+    }
+  }catch(e){ const corpo=$('#pv-corpo'); if(corpo) corpo.innerHTML='<div style="color:#fff;text-align:center;margin-top:40px">Não foi possível abrir o PDF: '+esc(e.message||String(e))+'</div>'; }
+};
+
 window.oferecerWhats=(pid,depoisDeEnviar)=>{
   const p=LS.get('fila',[]).find(x=>x.id===pid); if(!p) return;
   const c=DADOS.clientes.find(x=>x.id===p.cliente_id);
   sheet(`<h3>${depoisDeEnviar?'Pedido enviado ✓':'PDF do pedido'}</h3>
     <div class="muted" style="margin-bottom:14px">Mandar o PDF do pedido para ${esc(c?c.nome:'o cliente')}. Ao tocar no botão, escolha o WhatsApp e depois o contato do cliente.${p.codped_hatus?'':'<br><br>O número do pedido aparece no PDF depois que ele entrar no Hatus. Para mandar com o número, envie de novo pela aba Enviados.'}</div>
     <button class="btn" id="wa-ir" style="background:#25d366" disabled>Preparando PDF...</button>
+    <button class="btn sec" id="pdf-ver" style="margin-top:9px" disabled>👁 Ver PDF</button>
     <button class="btn sec" style="margin-top:9px" onclick="fecharSheet()">${depoisDeEnviar?'Agora não':'Fechar'}</button>`);
   let pronto=null;
   gerarPdfPedido(p).then(doc=>{
     const blob=doc.output('blob'); const nome=nomeArquivoPdf(p);
     pronto={blob,nome,file:new File([blob],nome,{type:'application/pdf'})};
     const b=$('#wa-ir'); if(b){ b.disabled=false; b.textContent='Enviar PDF pelo WhatsApp'; }
+    const bv=$('#pdf-ver'); if(bv){ bv.disabled=false; bv.onclick=()=>verPdf(pronto.blob,pronto.nome); }
   }).catch(e=>{ const b=$('#wa-ir'); if(b) b.textContent='Erro ao gerar o PDF'; toast('Não foi possível gerar o PDF: '+(e.message||e),3500); });
   $('#wa-ir').onclick=()=>{
     if(!pronto) return;
