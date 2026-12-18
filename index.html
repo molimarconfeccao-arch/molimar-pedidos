@@ -96,7 +96,7 @@ a{color:var(--azul)}
       <div class="muted">Pedidos · Força de vendas</div>
     </div>
     <div class="card">
-      <div class="field"><label>E-mail</label><input id="in-email" type="email" autocomplete="username" inputmode="email" placeholder="voce@molimar.com"></div>
+      <div class="field"><label>E-mail ou celular</label><input id="in-email" type="text" autocomplete="username" autocapitalize="off" placeholder="seu e-mail ou celular com DDD"></div>
       <div class="field"><label>Senha</label><input id="in-senha" type="password" autocomplete="current-password" placeholder="sua senha"></div>
       <button class="btn" id="btn-login">Entrar</button>
       <div id="login-erro" class="pill erro hidden" style="margin-top:12px;display:block;text-align:center"></div>
@@ -168,14 +168,22 @@ window.addEventListener('offline',()=>setOnline(false));
 
 // ---------- LOGIN ----------
 $('#btn-login').onclick = async ()=>{
-  const email=$('#in-email').value.trim(), senha=$('#in-senha').value;
-  if(!email||!senha){ loginErro("Preencha e-mail e senha."); return; }
+  const ident=$('#in-email').value.trim(), senha=$('#in-senha').value;
+  if(!ident||!senha){ loginErro("Preencha o e-mail (ou celular) e a senha."); return; }
   $('#btn-login').textContent="Entrando..."; $('#btn-login').disabled=true;
+  let email=ident;
+  if(!ident.includes('@')){
+    // login pelo celular: descobre o e-mail de login ligado a esse celular
+    const r=await sb.rpc('email_do_login',{ ident });
+    if(r.error||!r.data){ $('#btn-login').textContent="Entrar"; $('#btn-login').disabled=false;
+      loginErro(r.error&&/fetch|network/i.test(String(r.error.message))?"Sem conexão com o servidor. Verifique a internet.":"Celular não cadastrado. Confira o número com DDD ou entre pelo e-mail."); return; }
+    email=r.data;
+  }
   const { error } = await sb.auth.signInWithPassword({ email, password:senha });
   $('#btn-login').textContent="Entrar"; $('#btn-login').disabled=false;
   if(error){
     const m=String(error.message||error);
-    if(/invalid login credentials/i.test(m)) loginErro("E-mail ou senha incorretos.");
+    if(/invalid login credentials/i.test(m)) loginErro(ident.includes('@')?"E-mail ou senha incorretos.":"Celular ou senha incorretos.");
     else if(/email not confirmed/i.test(m)) loginErro("Conta ainda não confirmada. Fale com o escritório.");
     else if(/fetch|network/i.test(m)) loginErro("Sem conexão com o servidor. Verifique a internet.");
     else loginErro("Erro: "+m);
