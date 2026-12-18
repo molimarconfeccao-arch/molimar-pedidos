@@ -849,8 +849,11 @@ async function atualizarStatus(){
   const fila=LS.get('fila',[]); const ids=fila.map(p=>p.id); if(!ids.length) return;
   const { data } = await sb.from('pedidos_app').select('id,status,codped_hatus,erro').in('id',ids);
   if(!data) return; const map={}; data.forEach(r=>map[r.id]=r);
-  fila.forEach(p=>{ const r=map[p.id]; if(r){ p.nuvem_status=r.status; p.codped_hatus=r.codped_hatus||p.codped_hatus; if(r.erro)p.erro=r.erro; } });
-  LS.set('fila',fila); renderEnviados(); atualizaFilaPill();
+  const consultados=new Set(fila.filter(p=>p.status==='enviado_nuvem').map(p=>p.id)); const fila2=LS.get('fila',[]); // relê: pode ter entrado pedido novo durante a consulta
+  fila2.forEach(p=>{ const r=map[p.id]; if(r){ p.nuvem_status=r.status; p.codped_hatus=r.codped_hatus||p.codped_hatus; if(r.erro)p.erro=r.erro; } });
+  // pedido que ja tinha chegado na nuvem e foi apagado pelo escritorio sai da lista
+  const filaNova=fila2.filter(p=>!(p.status==='enviado_nuvem' && consultados.has(p.id) && !map[p.id]));
+  LS.set('fila',filaNova); renderEnviados(); atualizaFilaPill();
 }
 function atualizaFilaPill(){
   const fila=LS.get('fila',[]); const pend=fila.filter(p=>!['importado','substituido','cancelado'].includes(p.nuvem_status)).length;
