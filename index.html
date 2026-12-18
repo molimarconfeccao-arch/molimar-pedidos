@@ -22,7 +22,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;b
 .hidden{display:none!important}
 button{font-family:inherit;font-size:16px;cursor:pointer;border:none;border-radius:12px}
 input,select,textarea{font-family:inherit;font-size:16px;width:100%;padding:13px 14px;border:1px solid var(--linha);border-radius:12px;background:#fff;color:var(--txt)}
-input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul2)}
+input:focus,select:focus,textarea:focus{outline:none;border:2px solid var(--rosa);background:#fffbea;box-shadow:0 0 0 4px rgba(194,24,91,.18)}
+.cli-destaque{background:var(--azul);color:#fff;border-radius:14px;padding:12px 14px;margin:0 0 12px}
+.cli-destaque .rot{font-size:12px;opacity:.75;text-transform:uppercase;letter-spacing:.5px}
+.cli-destaque .nm{font-size:20px;font-weight:800;line-height:1.2;margin-top:2px}
+.filtros{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}
+.filtros button{flex:1;min-width:64px;padding:9px 6px;border-radius:999px;background:#fff;border:1px solid var(--linha);color:var(--azul);font-size:14px;font-weight:700}
+.filtros button.on{background:var(--azul);color:#fff;border-color:var(--azul)}
 label{display:block;font-size:13px;color:var(--sub);margin:0 0 6px 2px}
 .field{margin-bottom:14px}
 .btn{background:var(--azul);color:#fff;padding:14px;border-radius:12px;width:100%;font-weight:600}
@@ -131,7 +137,20 @@ a{color:var(--azul)}
 
   <!-- HISTORICO / MEUS PEDIDOS -->
   <div id="tab-hist" class="wrap hidden"><div id="lista-hist"></div></div>
-  <div id="tab-enviados" class="wrap hidden"><div id="lista-enviados"></div></div>
+  <div id="tab-enviados" class="wrap hidden">
+    <div class="filtros" id="filtro-env">
+      <button data-f="hoje" onclick="filtroEnviados('hoje')">Hoje</button>
+      <button data-f="mes" onclick="filtroEnviados('mes')">Este mês</button>
+      <button data-f="periodo" onclick="filtroEnviados('periodo')">Período</button>
+      <button data-f="todos" onclick="filtroEnviados('todos')">Todos</button>
+    </div>
+    <div id="periodo-env" class="row hidden" style="gap:8px;margin-bottom:10px">
+      <div class="field" style="flex:1;margin:0"><label>De</label><input id="env-de" type="date"></div>
+      <div class="field" style="flex:1;margin:0"><label>Até</label><input id="env-ate" type="date"></div>
+    </div>
+    <div id="resumo-env" class="muted" style="margin:0 2px 10px;font-weight:600"></div>
+    <div id="lista-enviados"></div>
+  </div>
 
   <div id="total-bar" class="total-bar hidden"><div class="inner"><div class="vlr" id="tb-vlr">R$ 0,00</div><button class="btn rosa sm" id="btn-ver-carrinho" style="width:auto">Ver pedido (<span id="tb-qtd">0</span>)</button></div></div>
 
@@ -478,7 +497,7 @@ function abrirCarrinho(){
   }).join('');
   const fp=DADOS.formas.map(f=>`<option value="${f.id}">${esc(f.nome)}</option>`).join('');
   const hoje=new Date(); const d30=new Date(hoje.getTime()+30*864e5).toISOString().slice(0,10);
-  sheet(`${carrinho.altera?`<div style="background:#fff3e0;color:#e65100;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-weight:700;font-size:14px">✏️ Alterando o pedido${carrinho.alteraCod?' #'+carrinho.alteraCod:''}. Ao enviar, o pedido no Hatus será atualizado.</div>`:''}<h3>Pedido · ${esc(c?c.nome:'')}</h3>${its}
+  sheet(`${carrinho.altera?`<div style="background:#fff3e0;color:#e65100;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-weight:700;font-size:14px">✏️ Alterando o pedido${carrinho.alteraCod?' #'+carrinho.alteraCod:''}. Ao enviar, o pedido no Hatus será atualizado.</div>`:''}<div class="cli-destaque"><div class="rot">Cliente</div><div class="nm">${esc(c?c.nome:'')}</div>${c&&c.nome_fantasia?`<div style="font-size:13px;opacity:.8;margin-top:2px">${esc(c.nome_fantasia)}${c.cidade?' · '+esc(c.cidade):''}</div>`:(c&&c.cidade?`<div style="font-size:13px;opacity:.8;margin-top:2px">${esc(c.cidade)}${c.uf?' · '+esc(c.uf):''}</div>`:'')}</div>${its}
     <button class="btn sec" style="margin:4px 0 14px" onclick="voltarProdutos()">+ Adicionar mais produtos</button>
     <div class="field" style="margin-top:6px"><label>Forma de pagamento</label><select id="ped-fp">${fp}</select></div>
     <div class="field"><label>Previsão de entrega</label><input id="ped-entrega" type="date" value="${d30}"></div>
@@ -789,10 +808,26 @@ function atualizaFilaPill(){
   const fila=LS.get('fila',[]); const pend=fila.filter(p=>!['importado','substituido','cancelado'].includes(p.nuvem_status)).length;
   const el=$('#fila-pill'); if(pend){ el.textContent=pend+' na fila'; el.classList.remove('hidden'); } else el.classList.add('hidden');
 }
+window.filtroEnviados=(f)=>{ LS.set('filtroEnv',f);
+  if(f==='periodo' && !$('#env-de').value){ const h=new Date(); const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); $('#env-ate').value=iso(h); $('#env-de').value=iso(new Date(h.getFullYear(),h.getMonth(),1)); }
+  renderEnviados(); };
+$('#env-de').onchange=()=>renderEnviados(); $('#env-ate').onchange=()=>renderEnviados();
 function renderEnviados(){
   const filaTodos=LS.get('fila',[]); const el=$('#lista-enviados');
   // esconde a versao antiga de um pedido que foi alterado (so a versao que vale aparece)
-  const fila=filaTodos.filter(p=>!(p.nuvem_status==='substituido'||p.nuvem_status==='cancelado'||filaTodos.some(x=>x.altera_id===p.id&&x.nuvem_status!=='erro'))).reverse();
+  const validos=filaTodos.filter(p=>!(p.nuvem_status==='substituido'||p.nuvem_status==='cancelado'||filaTodos.some(x=>x.altera_id===p.id&&x.nuvem_status!=='erro')));
+  // filtro por data (data local em que o pedido foi feito)
+  const f=LS.get('filtroEnv','hoje'); document.querySelectorAll('#filtro-env button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));
+  $('#periodo-env').classList.toggle('hidden',f!=='periodo');
+  const dia=d=>{ const x=new Date(d); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
+  const hoje=dia(Date.now());
+  const de=$('#env-de').value, ate=$('#env-ate').value;
+  const fila=validos.filter(p=>{ const d=dia(p.criado_no_app||Date.now());
+    if(f==='hoje') return d===hoje; if(f==='mes') return d.slice(0,7)===hoje.slice(0,7);
+    if(f==='periodo') return (!de||d>=de)&&(!ate||d<=ate); return true; }).reverse();
+  const nomes={hoje:'hoje',mes:'este mês',periodo:'no período',todos:'no total'};
+  $('#resumo-env').textContent=fila.length?`${fila.length} pedido${fila.length>1?'s':''} ${nomes[f]} · ${brl(fila.reduce((a,p)=>a+(Number(p.total)||0),0))}`:'';
+  if(!fila.length && validos.length){ el.innerHTML=`<div class="emptystate"><div class="big">📅</div>Nenhum pedido ${nomes[f]==='no total'?'':nomes[f]}.</div>`; return; }
   if(!fila.length){ el.innerHTML='<div class="emptystate"><div class="big">📤</div>Nenhum pedido enviado ainda.</div>'; return; }
   el.innerHTML=fila.map(p=>{
     const c=DADOS.clientes.find(x=>x.id===p.cliente_id);
