@@ -29,6 +29,7 @@ input:focus,select:focus,textarea:focus{outline:none;border:2px solid var(--rosa
 .filtros{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}
 .filtros button{flex:1;min-width:64px;padding:9px 6px;border-radius:999px;background:#fff;border:1px solid var(--linha);color:var(--azul);font-size:14px;font-weight:700}
 .filtros button.on{background:var(--azul);color:#fff;border-color:var(--azul)}
+.hist-num{display:inline-block;background:var(--azul);color:#fff;font-size:19px;font-weight:800;padding:5px 12px;border-radius:10px;letter-spacing:.3px}
 label{display:block;font-size:13px;color:var(--sub);margin:0 0 6px 2px}
 .field{margin-bottom:14px}
 .btn{background:var(--azul);color:#fff;padding:14px;border-radius:12px;width:100%;font-weight:600}
@@ -136,7 +137,21 @@ a{color:var(--azul)}
   </div>
 
   <!-- HISTORICO / MEUS PEDIDOS -->
-  <div id="tab-hist" class="wrap hidden"><div id="lista-hist"></div></div>
+  <div id="tab-hist" class="wrap hidden">
+    <div id="hist-cli" style="font-weight:800;color:var(--azul);font-size:17px;margin:2px 2px 8px"></div>
+    <div class="filtros" id="filtro-hist">
+      <button data-f="hoje" onclick="filtroHist('hoje')">Hoje</button>
+      <button data-f="mes" onclick="filtroHist('mes')">Este mês</button>
+      <button data-f="periodo" onclick="filtroHist('periodo')">Período</button>
+      <button data-f="todos" onclick="filtroHist('todos')">Todas</button>
+    </div>
+    <div id="periodo-hist" class="row hidden" style="gap:8px;margin-bottom:10px">
+      <div class="field" style="flex:1;margin:0"><label>De</label><input id="hist-de" type="date"></div>
+      <div class="field" style="flex:1;margin:0"><label>Até</label><input id="hist-ate" type="date"></div>
+    </div>
+    <div id="resumo-hist" class="muted" style="margin:0 2px 10px;font-weight:600"></div>
+    <div id="lista-hist"></div>
+  </div>
   <div id="tab-enviados" class="wrap hidden">
     <div class="filtros" id="filtro-env">
       <button data-f="hoje" onclick="filtroEnviados('hoje')">Hoje</button>
@@ -388,18 +403,51 @@ async function atualizarCadastros(){
 }
 
 // ---------- HISTÓRICO ----------
+let histAtual=null;
 window.verHistorico = async (cliId)=>{
   fecharSheet();
-  mostrarTab('hist'); $('#titulo').textContent='Histórico'; showBack(()=>mostrarTab('clientes',true));
-  const el=$('#lista-hist'); el.innerHTML='<div class="emptystate">Carregando...</div>';
+  mostrarTab('hist'); $('#titulo').textContent='Histórico de compras'; showBack(()=>mostrarTab('clientes',true));
+  const c=DADOS.clientes.find(x=>x.id===cliId); $('#hist-cli').textContent=c?c.nome:'';
+  const el=$('#lista-hist'); el.innerHTML='<div class="emptystate">Carregando...</div>'; $('#resumo-hist').textContent='';
   let peds=historico[cliId];
-  if(!peds && navigator.onLine){ const {data}=await sb.from('historico_pedidos').select('*').eq('cliente_id',cliId).order('data',{ascending:false}).limit(40); peds=data||[]; historico[cliId]=peds; }
-  peds=peds||[];
-  if(!peds.length){ el.innerHTML='<div class="emptystate"><div class="big">🧾</div>Sem compras registradas.</div>'; return; }
-  el.innerHTML=peds.map(p=>{
-    const its=(p.itens||[]).map(i=>`${esc(i.descricao||'')}${i.cor?' · '+esc(i.cor):''} — ${fmtQtd(i.qtde)} un`).join('<br>');
-    return `<div class="card"><div class="row" style="align-items:baseline"><div class="main"><b>${fmtData(p.data)}</b> <span class="muted">#${p.codped}</span></div><div style="font-weight:700">${brl(p.total)}</div></div><div class="muted" style="margin-top:7px;line-height:1.5">${its}</div></div>`;
+  if(!peds && navigator.onLine){ const {data}=await sb.from('historico_pedidos').select('*').eq('cliente_id',cliId).order('data',{ascending:false}).limit(1000); peds=data||[]; historico[cliId]=peds; }
+  histAtual={cliId, peds:peds||[]};
+  renderHist();
+};
+const _isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+window.filtroHist=(f)=>{ LS.set('filtroHist',f);
+  if(f==='periodo' && !$('#hist-de').value){ const h=new Date(); $('#hist-ate').value=_isoLocal(h); $('#hist-de').value=_isoLocal(new Date(h.getFullYear(),h.getMonth(),1)); }
+  renderHist(); };
+$('#hist-de').onchange=()=>renderHist(); $('#hist-ate').onchange=()=>renderHist();
+function renderHist(){
+  if(!histAtual) return; const el=$('#lista-hist'); const peds=histAtual.peds;
+  const f=LS.get('filtroHist','todos'); document.querySelectorAll('#filtro-hist button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));
+  $('#periodo-hist').classList.toggle('hidden',f!=='periodo');
+  if(!peds.length){ $('#resumo-hist').textContent=''; el.innerHTML='<div class="emptystate"><div class="big">🧾</div>Sem compras registradas.</div>'; return; }
+  const hoje=_isoLocal(new Date()); const de=$('#hist-de').value, ate=$('#hist-ate').value;
+  const lista=peds.filter(p=>{ const d=String(p.data||'').slice(0,10);
+    if(f==='hoje') return d===hoje; if(f==='mes') return d.slice(0,7)===hoje.slice(0,7);
+    if(f==='periodo') return (!de||d>=de)&&(!ate||d<=ate); return true; });
+  const nomes={hoje:'hoje',mes:'este mês',periodo:'no período',todos:'no total'};
+  const validas=lista.filter(p=>p.status!=='C');
+  $('#resumo-hist').textContent=lista.length?`${lista.length} pedido${lista.length>1?'s':''} ${nomes[f]} · ${brl(validas.reduce((a,p)=>a+(Number(p.total)||0),0))}`:'';
+  if(!lista.length){ el.innerHTML=`<div class="emptystate"><div class="big">📅</div>Nenhuma compra ${nomes[f]}.</div>`; return; }
+  const st={A:['Em aberto','aguard'],F:['Faturado','ok'],C:['Cancelado','erro']};
+  el.innerHTML=lista.map(p=>{
+    const s2=st[p.status]; const pecas=(p.itens||[]).reduce((a,i)=>a+(Number(i.qtde)||0),0);
+    return `<div class="card"><div class="row" style="align-items:center;justify-content:space-between"><div class="main"><span class="hist-num">Pedido ${p.codped}</span><div class="muted" style="margin-top:6px">${fmtData(String(p.data).slice(0,10))} · ${fmtQtd(pecas)} peças</div></div><div style="text-align:right"><div style="font-weight:800;font-size:17px${p.status==='C'?';text-decoration:line-through;opacity:.6':''}">${brl(p.total)}</div>${s2?`<span class="pill ${s2[1]}" style="margin-top:4px">${s2[0]}</span>`:''}</div></div><button class="btn sec sm" style="margin-top:10px" onclick="pdfHistorico(${p.codped})">📄 Ver PDF</button></div>`;
   }).join('');
+}
+window.pdfHistorico=async(codped)=>{
+  const h=histAtual&&histAtual.peds.find(x=>x.codped===codped); if(!h) return;
+  const itens=(h.itens||[]).map(i=>({...i, grade:i.grade||[]}));
+  const sub=itens.reduce((a,i)=>a+(Number(i.total)||0),0); const tot=Number(h.total)||0;
+  const fp=DADOS.formas.find(x=>x.id===h.forma_pgto_id);
+  const p={ cliente_id:h.cliente_id, codped_hatus:h.codped, criado_no_app:String(h.data).slice(0,10)+'T00:00:00', sem_hora:true,
+    forma_nome:fp?fp.nome:'', itens, subtotal:sub, desconto:sub-tot>0.005?sub-tot:0, total:tot, observacao:'' };
+  toast('Gerando o PDF...');
+  try{ const doc=await gerarPdfPedido(p); verPdf(doc.output('blob'),nomeArquivoPdf(p)); }
+  catch(e){ toast('Não foi possível gerar o PDF: '+(e.message||e),3500); }
 };
 
 // ---------- NOVO PEDIDO ----------
@@ -640,7 +688,7 @@ async function gerarPdfPedido(p){
   f('bold',13); tx(p.codped_hatus||'',(xPed+xData)/2,T+15,{align:'center'});
   const dt=new Date(p.criado_no_app||Date.now());
   f('bold',9.5); tx('DATA',R-4,T+5,{align:'right'});
-  f('normal',9.5); tx(dt.toLocaleDateString('pt-BR'),R-4,T+11,{align:'right'}); tx(dt.toLocaleTimeString('pt-BR'),R-4,T+16.5,{align:'right'});
+  f('normal',9.5); tx(dt.toLocaleDateString('pt-BR'),R-4,T+11,{align:'right'}); if(!p.sem_hora) tx(dt.toLocaleTimeString('pt-BR'),R-4,T+16.5,{align:'right'});
 
   // cliente
   const H2=H1+16, xFp=150;
