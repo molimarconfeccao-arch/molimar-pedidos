@@ -260,7 +260,7 @@ window.novoPedido = (cliId)=>{
   }
   carrinho.cliente=cliId; salvarCarrinho();
   $('#ped-cliente').textContent=c.nome;
-  mostrarTab('pedido'); $('#titulo').textContent='Novo pedido'; showBack(()=>mostrarTab('clientes',true));
+  mostrarTab('pedido'); $('#titulo').textContent=carrinho.altera?('Alterar pedido'+(carrinho.alteraCod?' #'+carrinho.alteraCod:'')):'Novo pedido'; showBack(()=>mostrarTab('clientes',true));
   $('#busca-prod').value=''; renderProdutos();
   window.scrollTo(0,0); $('#busca-prod').focus();
 };
@@ -342,7 +342,7 @@ function abrirCarrinho(){
   }).join('');
   const fp=DADOS.formas.map(f=>`<option value="${f.id}">${esc(f.nome)}</option>`).join('');
   const hoje=new Date(); const d30=new Date(hoje.getTime()+30*864e5).toISOString().slice(0,10);
-  sheet(`<h3>Pedido · ${esc(c?c.nome:'')}</h3>${its}
+  sheet(`${carrinho.altera?`<div style="background:#fff3e0;color:#e65100;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-weight:700;font-size:14px">✏️ Alterando o pedido${carrinho.alteraCod?' #'+carrinho.alteraCod:''}. Ao enviar, o pedido no Hatus será atualizado.</div>`:''}<h3>Pedido · ${esc(c?c.nome:'')}</h3>${its}
     <button class="btn sec" style="margin:4px 0 14px" onclick="voltarProdutos()">+ Adicionar mais produtos</button>
     <div class="field" style="margin-top:6px"><label>Forma de pagamento</label><select id="ped-fp">${fp}</select></div>
     <div class="field"><label>Previsão de entrega</label><input id="ped-entrega" type="date" value="${d30}"></div>
@@ -355,7 +355,14 @@ function abrirCarrinho(){
     <div class="row" style="justify-content:space-between;margin:2px 0"><div class="main muted">Desconto</div><div id="ped-desc-mostra">${brl(0)}</div></div>
     <div class="row" style="justify-content:space-between;margin:4px 0 12px"><div class="main"><b>Total</b></div><div class="big-num" id="ped-total">${brl(totalCarrinho())}</div></div>
     <button class="btn sec" id="ped-verpdf" style="margin-bottom:9px">👁 Ver PDF antes de enviar</button>
-    <div class="row" style="gap:9px"><button class="btn" id="ped-cancelar" style="flex:1;background:#fff;color:var(--erro);border:2px solid var(--erro)">Cancelar</button><button class="btn rosa" id="ped-enviar" style="flex:2">Enviar pedido</button></div>`,true);
+    <div class="row" style="gap:9px"><button class="btn" id="ped-cancelar" style="flex:1;background:#fff;color:var(--erro);border:2px solid var(--erro)">Cancelar</button><button class="btn rosa" id="ped-enviar" style="flex:2">${carrinho.altera?'Enviar alteração':'Enviar pedido'}</button></div>`,true);
+  if(carrinho.prefill){ const pf=carrinho.prefill;
+    if(pf.fp) $('#ped-fp').value=String(pf.fp);
+    if(pf.entrega) $('#ped-entrega').value=pf.entrega;
+    if(pf.obs) $('#ped-obs').value=pf.obs;
+    if(pf.desconto>0){ const sub=totalCarrinho(); const pc=Number(pf.desconto_pct)||0;
+      if(pc>0 && Math.abs(pc-Math.round(pc*100)/100)<1e-9 && Math.abs(+(sub*pc/100).toFixed(2)-pf.desconto)<0.005) $('#ped-desc-pct').value=String(pc); else $('#ped-desc-vlr').value=String(pf.desconto); }
+  }
   let confirmaCancelar=null;
   $('#ped-cancelar').onclick=()=>{
     const b=$('#ped-cancelar');
@@ -369,6 +376,7 @@ function abrirCarrinho(){
     catch(e){ toast('Não foi possível gerar o PDF: '+(e.message||e),3500); }
     b.disabled=false; b.textContent='👁 Ver PDF antes de enviar';
   };
+  setTimeout(()=>{ try{ atualizaDesc(); }catch(e){} },0);
   const atualizaDesc=()=>{ const d=calcDesconto(); $('#ped-desc-mostra').textContent=(d.valor?'− ':'')+brl(d.valor)+(d.valor?' ('+d.pct.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%)':''); $('#ped-total').textContent=brl(d.liquido); };
   $('#ped-desc-pct').oninput=()=>{ if($('#ped-desc-pct').value) $('#ped-desc-vlr').value=''; atualizaDesc(); };
   $('#ped-desc-vlr').oninput=()=>{ if($('#ped-desc-vlr').value) $('#ped-desc-pct').value=''; atualizaDesc(); };
@@ -376,8 +384,22 @@ function abrirCarrinho(){
 }
 window.removerItem=(idx)=>{ carrinho.itens.splice(idx,1); salvarCarrinho(); fecharSheet(); if(carrinho.itens.length) abrirCarrinho(); renderProdutos(); atualizaCarrinhoBar(); };
 window.cancelarPedido=()=>{
+  const eraAlt=!!carrinho.altera;
   carrinho={cliente:null,itens:[]}; salvarCarrinho(); fecharSheet(); atualizaCarrinhoBar();
-  mostrarTab('clientes',true); toast('Pedido cancelado.');
+  if(eraAlt){ mostrarTab('enviados'); toast('Alteração cancelada. O pedido original continua valendo.',3500); }
+  else { mostrarTab('clientes',true); toast('Pedido cancelado.'); }
+};
+// reabre um pedido enviado para alterar
+window.alterarPedido=(pid)=>{
+  const p=LS.get('fila',[]).find(x=>x.id===pid); if(!p) return;
+  if(carrinho.itens.length && carrinho.altera!==pid){
+    if(!confirm('Você tem um pedido em andamento. Abrir a alteração apaga o pedido em andamento?')) return;
+  }
+  const tams=(id)=>{ const pr=DADOS.produtos.find(x=>x.id===id); const g=pr&&DADOS.grupos[pr.grupo_id]; return (g&&g.tamanhos&&g.tamanhos.length)?g.tamanhos:['Único']; };
+  carrinho={ cliente:p.cliente_id, altera:p.id, alteraCod:p.codped_hatus||null,
+    prefill:{ fp:p.forma_pgto_id, entrega:p.data_entrega, obs:p.observacao||'', desconto:p.desconto||0, desconto_pct:p.desconto_pct||0 },
+    itens:p.itens.map(i=>({ produto_id:i.produto_id, descricao:i.descricao, cor:i.cor||'', tamanhos:(i.tamanhos&&i.tamanhos.length)?i.tamanhos:tams(i.produto_id), grade:i.grade.slice(), qtde:i.qtde, vrunit:i.vrunit, total:i.total })) };
+  salvarCarrinho(); novoPedido(p.cliente_id); abrirCarrinho();
 };
 window.voltarProdutos=()=>{ fecharSheet(); if($('#tab-pedido').classList.contains('hidden') && carrinho.cliente) novoPedido(carrinho.cliente); else { $('#busca-prod').value=''; renderProdutos(); $('#busca-prod').focus(); } };
 
@@ -397,7 +419,7 @@ function montarPedido(){
   const desc=calcDesconto();
   const pedido={ id:uuid(), vendedor_id:DADOS.vendedor?DADOS.vendedor.id:null, cliente_id:carrinho.cliente,
     forma_pgto_id:fp, data_entrega:entrega||null, observacao:obs||null, total:desc.liquido, subtotal:desc.subtotal, desconto:desc.valor, desconto_pct:desc.pct,
-    criado_no_app:new Date().toISOString(),
+    criado_no_app:new Date().toISOString(), altera_id:carrinho.altera||null, codped_hatus:carrinho.alteraCod||null,
     itens:carrinho.itens.map((i,k)=>({ seq:k+1, produto_id:i.produto_id, descricao:i.descricao, cor:i.cor||'', grade:i.grade, qtde:i.qtde, vrunit:i.vrunit, total:i.total })) };
   const fpObj=DADOS.formas.find(f=>f.id===fp); pedido.forma_nome=fpObj?fpObj.nome:'';
   pedido.itens.forEach((it,k)=>it.tamanhos=carrinho.itens[k].tamanhos||[]);
@@ -595,7 +617,7 @@ async function syncFila(){
   for(const p of fila.filter(x=>x.status!=='enviado_nuvem')){
     p.erro=null; if(!p.vendedor_id && DADOS.vendedor) p.vendedor_id=DADOS.vendedor.id;
     try{
-      const { error:e1 } = await sb.from('pedidos_app').insert({ id:p.id, vendedor_id:p.vendedor_id, cliente_id:p.cliente_id, forma_pgto_id:p.forma_pgto_id, data_entrega:p.data_entrega, observacao:p.observacao, total:p.total, desconto:p.desconto||0, desconto_pct:p.desconto_pct||0, criado_no_app:p.criado_no_app });
+      const { error:e1 } = await sb.from('pedidos_app').insert({ id:p.id, vendedor_id:p.vendedor_id, cliente_id:p.cliente_id, forma_pgto_id:p.forma_pgto_id, data_entrega:p.data_entrega, observacao:p.observacao, total:p.total, desconto:p.desconto||0, desconto_pct:p.desconto_pct||0, criado_no_app:p.criado_no_app, ...(p.altera_id?{altera_id:p.altera_id}:{}) });
       if(e1 && !String(e1.message||'').match(/duplicate|already exists/i)) throw e1;
       const linhas=p.itens.map(i=>({ pedido_id:p.id, seq:i.seq, produto_id:i.produto_id, descricao:i.descricao, cor:i.cor, grade:i.grade, qtde:i.qtde, vrunit:i.vrunit, total:i.total }));
       const { error:e2 } = await sb.from('pedidos_app_itens').insert(linhas);
@@ -612,23 +634,26 @@ async function atualizarStatus(){
   const fila=LS.get('fila',[]); const ids=fila.map(p=>p.id); if(!ids.length) return;
   const { data } = await sb.from('pedidos_app').select('id,status,codped_hatus,erro').in('id',ids);
   if(!data) return; const map={}; data.forEach(r=>map[r.id]=r);
-  fila.forEach(p=>{ const r=map[p.id]; if(r){ p.nuvem_status=r.status; p.codped_hatus=r.codped_hatus; if(r.erro)p.erro=r.erro; } });
+  fila.forEach(p=>{ const r=map[p.id]; if(r){ p.nuvem_status=r.status; p.codped_hatus=r.codped_hatus||p.codped_hatus; if(r.erro)p.erro=r.erro; } });
   LS.set('fila',fila); renderEnviados(); atualizaFilaPill();
 }
 function atualizaFilaPill(){
-  const fila=LS.get('fila',[]); const pend=fila.filter(p=>p.nuvem_status!=='importado').length;
+  const fila=LS.get('fila',[]); const pend=fila.filter(p=>!['importado','substituido','cancelado'].includes(p.nuvem_status)).length;
   const el=$('#fila-pill'); if(pend){ el.textContent=pend+' na fila'; el.classList.remove('hidden'); } else el.classList.add('hidden');
 }
 function renderEnviados(){
-  const fila=LS.get('fila',[]).slice().reverse(); const el=$('#lista-enviados');
+  const filaTodos=LS.get('fila',[]); const fila=filaTodos.slice().reverse(); const el=$('#lista-enviados');
   if(!fila.length){ el.innerHTML='<div class="emptystate"><div class="big">📤</div>Nenhum pedido enviado ainda.</div>'; return; }
   el.innerHTML=fila.map(p=>{
     const c=DADOS.clientes.find(x=>x.id===p.cliente_id);
     let pill='<span class="pill aguard">Na fila</span>';
-    if(p.nuvem_status==='importado') pill=`<span class="pill ok">No Hatus${p.codped_hatus?' #'+p.codped_hatus:''}</span>`;
+    const jaAlterado=p.nuvem_status==='substituido'||p.nuvem_status==='cancelado'||filaTodos.some(x=>x.altera_id===p.id&&x.nuvem_status!=='erro')||(p.altera_id&&p.nuvem_status!=='importado');
+    if(p.nuvem_status==='substituido') pill=`<span class="pill">Alterado${p.codped_hatus?' #'+p.codped_hatus:''}</span>`;
+    else if(p.nuvem_status==='cancelado') pill='<span class="pill">Substituído</span>';
+    else if(p.nuvem_status==='importado') pill=`<span class="pill ok">No Hatus${p.codped_hatus?' #'+p.codped_hatus:''}</span>`;
     else if(p.erro) pill='<span class="pill erro">Erro</span>';
     else if(p.status==='enviado_nuvem'||p.nuvem_status) pill='<span class="pill">Recebido</span>';
-    return `<div class="card"><div class="row" style="align-items:baseline"><div class="main"><b>${esc(c?c.nome:'Cliente')}</b><div class="muted">${p.itens.length} itens · ${fmtData((p.criado_no_app||'').slice(0,10))}</div></div><div style="text-align:right"><div style="font-weight:700">${brl(p.total)}</div>${pill}</div></div>${p.erro?`<div class="muted" style="color:var(--erro);margin-top:6px">${esc(p.erro)}</div>`:''}<button class="btn sm" style="margin-top:9px;background:#25d366" onclick="oferecerWhats('${p.id}')">📄 PDF para o cliente</button></div>`;
+    return `<div class="card"><div class="row" style="align-items:baseline"><div class="main"><b>${esc(c?c.nome:'Cliente')}</b><div class="muted">${p.itens.length} itens · ${fmtData((p.criado_no_app||'').slice(0,10))}</div></div><div style="text-align:right"><div style="font-weight:700">${brl(p.total)}</div>${pill}</div></div>${p.erro?`<div class="muted" style="color:var(--erro);margin-top:6px">${esc(p.erro)}</div>`:''}${p.altera_id?`<div class="muted" style="margin-top:4px">✏️ Alteração${p.codped_hatus?' do pedido #'+p.codped_hatus:''}</div>`:''}<div class="row" style="gap:8px;margin-top:9px;flex-wrap:wrap"><button class="btn sm" style="background:#25d366" onclick="oferecerWhats('${p.id}')">📄 PDF para o cliente</button>${jaAlterado?'':`<button class="btn sec sm" onclick="alterarPedido('${p.id}')">✏️ Alterar pedido</button>`}</div></div>`;
   }).join('');
 }
 
