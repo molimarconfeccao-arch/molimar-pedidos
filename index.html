@@ -288,31 +288,34 @@ $('#busca-prod').onkeydown = (e)=>{
 };
 
 window.voltarBusca=()=>{ fecharSheet(); const b=$('#busca-prod'); b.focus(); b.select(); };
-window.abrirProduto = (prodId)=>{
+window.abrirProduto = (prodId, editIdx)=>{
   const p=DADOS.produtos.find(x=>x.id===prodId); if(!p) return;
-  const g=DADOS.grupos[p.grupo_id]; const tamanhos=(g&&g.tamanhos&&g.tamanhos.length)?g.tamanhos:['Único'];
+  const ed=(editIdx!=null)?carrinho.itens[editIdx]:null;
+  const g=DADOS.grupos[p.grupo_id]; const tamanhos=ed&&ed.tamanhos&&ed.tamanhos.length?ed.tamanhos:((g&&g.tamanhos&&g.tamanhos.length)?g.tamanhos:['Único']);
   sheet(`
-    <div class="row" style="margin-bottom:6px"><button class="btn sec sm" onclick="voltarBusca()">‹ Voltar</button><h3 style="margin:0;flex:1;min-width:0">${p.id} - ${esc(p.descricao)}</h3></div>
+    <div class="row" style="margin-bottom:6px"><button class="btn sec sm" onclick="${ed?'abrirCarrinho()':'voltarBusca()'}">‹ Voltar</button><h3 style="margin:0;flex:1;min-width:0">${p.id} - ${esc(p.descricao)}</h3></div>
     <div class="muted" style="margin-bottom:10px">${brl(p.preco)} por un</div>
     <label>Quantidades por tamanho</label>
-    <div class="grade grade-box" style="grid-template-columns:repeat(${tamanhos.length},minmax(0,1fr))">${tamanhos.map((t,i)=>`<div class="gcel"><span class="gnum">${GRADE_NUM[i]||''}</span><label>${esc(t)}</label><input type="number" inputmode="numeric" min="0" data-g="${i}" placeholder="0" enterkeyhint="next"></div>`).join('')}</div>
+    <div class="grade grade-box" style="grid-template-columns:repeat(${tamanhos.length},minmax(0,1fr))">${tamanhos.map((t,i)=>`<div class="gcel"><span class="gnum">${GRADE_NUM[i]||''}</span><label>${esc(t)}</label><input type="number" inputmode="numeric" min="0" data-g="${i}" placeholder="0" enterkeyhint="next" value="${ed&&ed.grade[i]?ed.grade[i]:''}"></div>`).join('')}</div>
     <div class="field" style="margin-top:14px"><label>Observação</label>
-      <input id="cor-livre" placeholder="" autocomplete="off" autocapitalize="characters" enterkeyhint="done" style="text-transform:uppercase">
+      <input id="cor-livre" placeholder="" autocomplete="off" autocapitalize="characters" enterkeyhint="done" style="text-transform:uppercase" value="${ed?esc(ed.cor||''):''}">
     </div>
-    <div class="field" style="margin-top:14px"><label>Preço unitário</label><input id="pv-unit" type="number" inputmode="decimal" step="0.01" value="${Number(p.preco).toFixed(2)}"></div>
+    <div class="field" style="margin-top:14px"><label>Preço unitário</label><input id="pv-unit" type="number" inputmode="decimal" step="0.01" value="${Number(ed?ed.vrunit:p.preco).toFixed(2)}"></div>
     <div class="row" style="margin:6px 0 2px"><div class="main muted">Total do item</div><div class="big-num" id="pv-total">R$ 0,00</div></div>
-    <button class="btn" id="pv-add" style="margin-top:12px">Adicionar ao pedido</button>
+    <button class="btn" id="pv-add" style="margin-top:12px">${ed?'Salvar alteração do item':'Adicionar ao pedido'}</button>
   `);
   const calc=()=>{ let q=0; document.querySelectorAll('.grade input').forEach(i=>{ q+=Number(i.value)||0; i.classList.toggle('tem',(Number(i.value)||0)>0); }); const u=Number($('#pv-unit').value)||0; $('#pv-total').textContent=brl(q*u); return {q,u}; };
   document.querySelectorAll('.grade input, #pv-unit').forEach(i=>i.oninput=calc);
   const gin=[...document.querySelectorAll('.grade input')];
   gin.forEach((inp,k)=>inp.onkeydown=(e)=>{ if(e.key!=='Enter') return; e.preventDefault(); if(k<gin.length-1) gin[k+1].focus(); else $('#cor-livre').focus(); });
   $('#cor-livre').onkeydown=(e)=>{ if(e.key!=='Enter') return; e.preventDefault(); $('#pv-add').click(); };
-  if(gin[0]) gin[0].focus();
+  calc(); if(gin[0]) gin[0].focus();
   $('#pv-add').onclick=()=>{
     const {q,u}=calc(); if(q<=0){ toast('Informe a quantidade.'); return; }
     const cor=($('#cor-livre').value||'').trim().toUpperCase();
     const grade=tamanhos.map((t,i)=>Number(document.querySelectorAll('.grade input')[i].value)||0);
+    if(ed){ carrinho.itens[editIdx]={ produto_id:p.id, descricao:p.descricao, cor, tamanhos, grade, qtde:q, vrunit:u, total:+(q*u).toFixed(2) };
+      salvarCarrinho(); renderProdutos(); atualizaCarrinhoBar(); abrirCarrinho(); toast('Item alterado.'); return; }
     carrinho.itens.push({ produto_id:p.id, descricao:p.descricao, cor, tamanhos, grade, qtde:q, vrunit:u, total:+(q*u).toFixed(2) });
     carrinho.itens[carrinho.itens.length-1].tamanhos=tamanhos;
     salvarCarrinho(); fecharSheet(); $('#busca-prod').value=''; renderProdutos(); atualizaCarrinhoBar();
@@ -338,7 +341,7 @@ function abrirCarrinho(){
     return `<div class="itemcart"><div class="top"><div class="d">${i.produto_id} - ${esc(i.descricao)}</div><div>${brl(i.total)}</div></div>
       <div class="muted" style="margin-top:3px">${i.cor?esc(i.cor)+' · ':''}${fmtQtd(i.qtde)} un × ${brl(i.vrunit)}</div>
       <div class="muted" style="margin-top:3px">${g}</div>
-      <button class="btn sec sm" style="margin-top:8px" onclick="removerItem(${idx})">Remover</button></div>`;
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn sec sm" onclick="alterarItem(${idx})">✏️ Alterar item</button><button class="btn sec sm" onclick="removerItem(${idx})">Remover</button></div></div>`;
   }).join('');
   const fp=DADOS.formas.map(f=>`<option value="${f.id}">${esc(f.nome)}</option>`).join('');
   const hoje=new Date(); const d30=new Date(hoje.getTime()+30*864e5).toISOString().slice(0,10);
@@ -360,7 +363,8 @@ function abrirCarrinho(){
     if(pf.fp) $('#ped-fp').value=String(pf.fp);
     if(pf.entrega) $('#ped-entrega').value=pf.entrega;
     if(pf.obs) $('#ped-obs').value=pf.obs;
-    if(pf.desconto>0){ const sub=totalCarrinho(); const pc=Number(pf.desconto_pct)||0;
+    if(pf.descPct) $('#ped-desc-pct').value=pf.descPct; else if(pf.descVlr) $('#ped-desc-vlr').value=pf.descVlr;
+    else if(pf.desconto>0){ const sub=totalCarrinho(); const pc=Number(pf.desconto_pct)||0;
       if(pc>0 && Math.abs(pc-Math.round(pc*100)/100)<1e-9 && Math.abs(+(sub*pc/100).toFixed(2)-pf.desconto)<0.005) $('#ped-desc-pct').value=String(pc); else $('#ped-desc-vlr').value=String(pf.desconto); }
   }
   let confirmaCancelar=null;
@@ -382,7 +386,14 @@ function abrirCarrinho(){
   $('#ped-desc-vlr').oninput=()=>{ if($('#ped-desc-vlr').value) $('#ped-desc-pct').value=''; atualizaDesc(); };
   $('#ped-enviar').onclick=enviarPedido;
 }
-window.removerItem=(idx)=>{ carrinho.itens.splice(idx,1); salvarCarrinho(); fecharSheet(); if(carrinho.itens.length) abrirCarrinho(); renderProdutos(); atualizaCarrinhoBar(); };
+// guarda o que já foi preenchido no fechamento antes de sair da tela
+function guardarCampos(){
+  if(!$('#ped-fp')) return;
+  carrinho.prefill={ fp:Number($('#ped-fp').value)||null, entrega:$('#ped-entrega').value, obs:$('#ped-obs').value, descPct:$('#ped-desc-pct').value, descVlr:$('#ped-desc-vlr').value };
+  salvarCarrinho();
+}
+window.alterarItem=(idx)=>{ guardarCampos(); const it=carrinho.itens[idx]; if(it) abrirProduto(it.produto_id, idx); };
+window.removerItem=(idx)=>{ guardarCampos(); carrinho.itens.splice(idx,1); salvarCarrinho(); fecharSheet(); if(carrinho.itens.length) abrirCarrinho(); renderProdutos(); atualizaCarrinhoBar(); };
 window.cancelarPedido=()=>{
   const eraAlt=!!carrinho.altera;
   carrinho={cliente:null,itens:[]}; salvarCarrinho(); fecharSheet(); atualizaCarrinhoBar();
@@ -401,7 +412,7 @@ window.alterarPedido=(pid)=>{
     itens:p.itens.map(i=>({ produto_id:i.produto_id, descricao:i.descricao, cor:i.cor||'', tamanhos:(i.tamanhos&&i.tamanhos.length)?i.tamanhos:tams(i.produto_id), grade:i.grade.slice(), qtde:i.qtde, vrunit:i.vrunit, total:i.total })) };
   salvarCarrinho(); novoPedido(p.cliente_id); abrirCarrinho();
 };
-window.voltarProdutos=()=>{ fecharSheet(); if($('#tab-pedido').classList.contains('hidden') && carrinho.cliente) novoPedido(carrinho.cliente); else { $('#busca-prod').value=''; renderProdutos(); $('#busca-prod').focus(); } };
+window.voltarProdutos=()=>{ guardarCampos(); fecharSheet(); if($('#tab-pedido').classList.contains('hidden') && carrinho.cliente) novoPedido(carrinho.cliente); else { $('#busca-prod').value=''; renderProdutos(); $('#busca-prod').focus(); } };
 
 // desconto no total do pedido: em % ou em R$ (um ou outro)
 function calcDesconto(){
