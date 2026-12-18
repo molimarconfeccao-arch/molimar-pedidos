@@ -444,7 +444,7 @@ window.pdfHistorico=async(codped)=>{
   const sub=itens.reduce((a,i)=>a+(Number(i.total)||0),0); const tot=Number(h.total)||0;
   const fp=DADOS.formas.find(x=>x.id===h.forma_pgto_id);
   const p={ cliente_id:h.cliente_id, codped_hatus:h.codped, criado_no_app:String(h.data).slice(0,10)+'T00:00:00', sem_hora:true,
-    forma_nome:fp?fp.nome:'', itens, subtotal:sub, desconto:sub-tot>0.005?sub-tot:0, total:tot, observacao:'' };
+    forma_nome:fp?fp.nome:'', itens, subtotal:sub, desconto:sub-tot>0.005?sub-tot:0, total:tot, observacao:h.observacao||'' };
   toast('Gerando o PDF...');
   try{ const doc=await gerarPdfPedido(p); verPdf(doc.output('blob'),nomeArquivoPdf(p)); }
   catch(e){ toast('Não foi possível gerar o PDF: '+(e.message||e),3500); }
