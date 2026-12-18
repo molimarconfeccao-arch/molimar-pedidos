@@ -7,7 +7,7 @@
 <title>Molimar · Pedidos</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Molimar">
 <style>
@@ -101,7 +101,7 @@ a{color:var(--azul)}
       <button class="btn" id="btn-login">Entrar</button>
       <div id="login-erro" class="pill erro hidden" style="margin-top:12px;display:block;text-align:center"></div>
     </div>
-    <p class="muted center" style="margin-top:18px">Instale na tela inicial: menu do navegador → "Adicionar à tela de início".</p>
+    <button class="btn sec btn-instalar hidden" style="margin-top:16px" onclick="instalarApp()">📲 Instalar na tela inicial</button>
   </div>
 </div>
 
@@ -117,6 +117,7 @@ a{color:var(--azul)}
   <!-- CLIENTES -->
   <div id="tab-clientes" class="wrap">
     <div class="search"><input id="busca-cli" placeholder="Buscar cliente" autocomplete="off"></div>
+    <button class="btn btn-instalar hidden" style="margin:0 0 10px;background:var(--rosa)" onclick="instalarApp()">📲 Instalar o app na tela inicial</button>
     <button class="btn sec" style="margin:0 0 10px" onclick="formCliente()">＋ Novo cliente</button>
     <div id="lista-clientes"></div>
   </div>
@@ -825,6 +826,34 @@ function fmtQtd(n){ n=Number(n)||0; return n%1===0?n:n.toFixed(1).replace('.',',
 function fmtData(d){ if(!d)return''; const[a,m,di]=String(d).split('-'); return di?`${di}/${m}/${a}`:d; }
 
 // ---------- START ----------
+// ---------- INSTALAR NA TELA INICIAL ----------
+let promptInstalar=null;
+const ehIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const jaInstalado=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+function mostrarBotaoInstalar(){ const mostrar=!jaInstalado(); document.querySelectorAll('.btn-instalar').forEach(b=>b.classList.toggle('hidden',!mostrar)); }
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); promptInstalar=e; mostrarBotaoInstalar(); });
+window.addEventListener('appinstalled',()=>{ promptInstalar=null; document.querySelectorAll('.btn-instalar').forEach(b=>b.classList.add('hidden')); toast('App instalado na tela inicial.'); });
+window.instalarApp=async()=>{
+  if(promptInstalar){ promptInstalar.prompt(); try{ await promptInstalar.userChoice; }catch(e){} promptInstalar=null; return; }
+  const passo=(n,t)=>`<div class="row" style="align-items:flex-start;gap:12px;margin-bottom:14px"><div style="flex:none;width:30px;height:30px;border-radius:50%;background:var(--azul);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800">${n}</div><div style="flex:1;padding-top:4px">${t}</div></div>`;
+  const ico=(svg)=>`<span style="display:inline-flex;vertical-align:middle;background:#eef0f7;border-radius:8px;padding:3px 6px;margin:0 2px">${svg}</span>`;
+  const share='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f6feb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+  const mais='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const menu='<svg width="18" height="18" viewBox="0 0 24 24" fill="#333"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+  sheet(ehIOS?`<h3>Instalar no iPhone</h3>
+    ${passo(1,'Abra este app no <b>Safari</b> (o navegador da bússola azul).')}
+    ${passo(2,'Toque no botão <b>Compartilhar</b> '+ico(share)+' na barra de baixo (ou em cima, no iPad).')}
+    ${passo(3,'Role a lista e toque em <b>Adicionar à Tela de Início</b> '+ico(mais)+'.')}
+    ${passo(4,'Toque em <b>Adicionar</b>. O ícone <b>Molimar</b> aparece na tela do celular.')}
+    <button class="btn" onclick="fecharSheet()">Entendi</button>`
+   :`<h3>Instalar no Android</h3>
+    ${passo(1,'Abra este app no <b>Chrome</b>.')}
+    ${passo(2,'Toque no menu '+ico(menu)+' no canto de cima.')}
+    ${passo(3,'Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.')}
+    ${passo(4,'Confirme. O ícone <b>Molimar</b> aparece na tela do celular.')}
+    <button class="btn" onclick="fecharSheet()">Entendi</button>`);
+};
+mostrarBotaoInstalar();
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 (async()=>{
   const { data } = await sb.auth.getSession();
