@@ -117,6 +117,7 @@ a{color:var(--azul)}
   <!-- CLIENTES -->
   <div id="tab-clientes" class="wrap">
     <div class="search"><input id="busca-cli" placeholder="Buscar cliente" autocomplete="off"></div>
+    <button class="btn sec" style="margin:0 0 10px" onclick="formCliente()">＋ Novo cliente</button>
     <div id="lista-clientes"></div>
   </div>
 
@@ -205,7 +206,7 @@ async function baixarDados(){
       sb.from('cliente_produto_cor').select('*')
     ]);
     if(v.data) DADOS.vendedor=v.data;
-    if(cli.data) DADOS.clientes=cli.data;
+    if(cli.data){ DADOS.clientes=cli.data; aplicarCadastrosLocais(); }
     if(prod.data) DADOS.produtos=prod.data;
     if(gr.data){ DADOS.grupos={}; gr.data.forEach(g=>DADOS.grupos[g.id]=g); }
     if(fp.data) DADOS.formas=fp.data;
@@ -220,20 +221,143 @@ async function baixarDados(){
 // ---------- CLIENTES ----------
 function renderClientes(){
   const q=($('#busca-cli').value||'').toLowerCase();
-  const lista=DADOS.clientes.filter(c=> !q || (c.nome||'').toLowerCase().includes(q) || (c.cidade||'').toLowerCase().includes(q));
+  const qd=q.replace(/\D/g,'');
+  const lista=DADOS.clientes.filter(c=> !q || (c.nome||'').toLowerCase().includes(q) || (c.nome_fantasia||'').toLowerCase().includes(q) || (c.cidade||'').toLowerCase().includes(q) || (qd.length>=4 && String(c.cnpj_cpf||'').includes(qd)));
   const el=$('#lista-clientes');
   if(!lista.length){ el.innerHTML='<div class="emptystate"><div class="big">👥</div>Nenhum cliente encontrado.</div>'; return; }
-  el.innerHTML = lista.slice(0,300).map(c=>`<div class="listitem" onclick="abrirCliente(${c.id})"><div class="main"><div class="nome">${esc(c.nome)}</div><div class="sub">${esc(c.cidade||'')}${c.uf?' · '+esc(c.uf):''}</div></div><span class="chev">›</span></div>`).join('');
+  el.innerHTML = lista.slice(0,300).map(c=>`<div class="listitem" onclick="abrirCliente(${c.id})"><div class="main"><div class="nome">${esc(c.nome)}</div><div class="sub">${esc(c.cidade||'')}${c.uf?' · '+esc(c.uf):''}</div></div>${c.novo?'<span class="pill aguard">novo</span>':''}<span class="chev">›</span></div>`).join('');
 }
 $('#busca-cli').oninput = renderClientes;
 
 window.abrirCliente = (id)=>{
   const c=DADOS.clientes.find(x=>x.id===id); if(!c) return;
   sheet(`<h3>${esc(c.nome)}</h3>
-    <div class="muted" style="margin-bottom:14px">${esc(c.cidade||'')}${c.uf?' · '+esc(c.uf):''}${c.telefone?'<br>'+esc(c.telefone):''}</div>
+    <div class="muted" style="margin-bottom:14px">${c.nome_fantasia?esc(c.nome_fantasia)+'<br>':''}${c.cnpj_cpf?esc(c.cnpj_cpf)+'<br>':''}${c.endereco?esc(c.endereco)+(c.bairro?' - '+esc(c.bairro):'')+'<br>':''}${esc(c.cidade||'')}${c.uf?' · '+esc(c.uf):''}${c.telefone?'<br>'+esc(c.telefone):''}${c.novo?'<br><b style="color:#e65100">Cliente novo: entra no Hatus na próxima sincronização</b>':''}${(()=>{ const k=LS.get('cadastros',[]).find(x=>(x.tempId===c.id||x.cliente_id===c.id)&&x.nuvem_status==='erro'); return k?'<br><b style="color:var(--erro)">Erro no cadastro: '+esc(k.erro||'')+'</b>':''; })()}</div>
     <button class="btn" onclick="novoPedido(${id})">Novo pedido</button>
-    <button class="btn sec" style="margin-top:9px" onclick="verHistorico(${id})">Ver histórico de compras</button>`);
+    ${c.novo?'':`<button class="btn sec" style="margin-top:9px" onclick="verHistorico(${id})">Ver histórico de compras</button>`}
+    <button class="btn sec" style="margin-top:9px" onclick="formCliente(${id})">✏️ Alterar cadastro</button>`);
 };
+
+// ---------- CADASTRO DE CLIENTES (incluir e alterar; excluir só no escritório) ----------
+const UFS=['AC','AL','AM','AP','BA','CE','DF','ES','GO','MA','MG','MS','MT','PA','PB','PE','PI','PR','RJ','RN','RO','RR','RS','SC','SE','SP','TO'];
+const CAMPOS_CLI=['nome','nome_fantasia','cnpj_cpf','inscricao','fone','celular','email','cep','endereco','bairro','cidade','uf'];
+const semAcento=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+const digitos=s=>String(s||'').replace(/\D/g,'');
+function cpfValido(c){ c=digitos(c); if(c.length!==11||/^(\d)\1+$/.test(c)) return false; let s=0; for(let i=0;i<9;i++) s+=c[i]*(10-i); let d=(s*10)%11%10; if(d!=c[9]) return false; s=0; for(let i=0;i<10;i++) s+=c[i]*(11-i); d=(s*10)%11%10; return d==c[10]; }
+function cnpjValido(c){ c=digitos(c); if(c.length!==14||/^(\d)\1+$/.test(c)) return false; const calc=n=>{ let s=0,p=n-7; for(let i=0;i<n;i++){ s+=c[i]*p--; if(p<2)p=9; } const r=s%11; return r<2?0:11-r; }; return calc(12)==c[12] && calc(13)==c[13]; }
+async function carregarCidades(){
+  let cid=LS.get('cidades',null); if(cid&&cid.length) return cid;
+  if(!navigator.onLine) return [];
+  cid=[]; for(let i=0;;i+=1000){ const {data,error}=await sb.from('cidades').select('codigo,nome,uf').order('codigo').range(i,i+999); if(error||!data) break; cid=cid.concat(data); if(data.length<1000) break; }
+  if(cid.length) LS.set('cidades',cid); return cid;
+}
+function cadastrosPendentes(){ return LS.get('cadastros',[]).filter(c=>c.nuvem_status!=='importado'); }
+// mantém na lista os clientes novos/alterações que ainda não voltaram do Hatus
+function aplicarCadastrosLocais(){
+  for(const c of cadastrosPendentes()){
+    if(c.tempId){ if(!DADOS.clientes.some(x=>x.id===c.tempId)) DADOS.clientes.push(Object.assign({ id:c.tempId, novo:true, vendedor_id:DADOS.vendedor?DADOS.vendedor.id:null }, c.dados)); }
+    else { const x=DADOS.clientes.find(y=>y.id===c.cliente_id); if(x) Object.assign(x,c.dados); }
+  }
+  DADOS.clientes.sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||'')));
+}
+// valor atual de um campo do cadastro (clientes antigos só têm "telefone")
+function valorCli(c,k){ if(!c) return ''; if(k==='celular' && c.celular==null && c.fone==null) return c.telefone||''; return c[k]==null?'':String(c[k]); }
+window.formCliente=async(id)=>{
+  const c=id!=null?DADOS.clientes.find(x=>x.id===id):null;
+  if(c&&c.novo){ const q=LS.get('cadastros',[]).find(k=>k.tempId===c.id); if(q&&q.status==='enviado_nuvem'){ toast('Este cliente novo ainda está entrando no Hatus. Aguarde alguns minutos para alterar.',3500); return; } }
+  const v=k=>esc(valorCli(c,k));
+  const ufAtual=(c&&c.uf)||'SP';
+  sheet(`<div class="row" style="margin-bottom:6px"><button class="btn sec sm" onclick="${c?`abrirCliente(${c.id})`:'fecharSheet()'}">‹ Voltar</button><h3 style="margin:0;flex:1">${c?'Alterar cadastro':'Novo cliente'}</h3></div>
+    <div class="field"><label>Nome / Razão social *</label><input id="cf-nome" value="${v('nome')}" autocapitalize="characters" style="text-transform:uppercase"></div>
+    <div class="field"><label>Nome fantasia</label><input id="cf-nome_fantasia" value="${v('nome_fantasia')}" autocapitalize="characters" style="text-transform:uppercase"></div>
+    <div class="row" style="gap:10px"><div class="field" style="flex:1"><label>CPF ou CNPJ *</label><input id="cf-cnpj_cpf" inputmode="numeric" value="${v('cnpj_cpf')}"></div>
+      <div class="field" style="flex:1"><label>Inscrição estadual</label><input id="cf-inscricao" value="${v('inscricao')}" placeholder="ou ISENTO" autocapitalize="characters" style="text-transform:uppercase"></div></div>
+    <div class="row" style="gap:10px"><div class="field" style="flex:1"><label>Telefone</label><input id="cf-fone" type="tel" inputmode="tel" value="${v('fone')}"></div>
+      <div class="field" style="flex:1"><label>Celular / WhatsApp</label><input id="cf-celular" type="tel" inputmode="tel" value="${v('celular')}"></div></div>
+    <div class="field"><label>E-mail</label><input id="cf-email" type="email" inputmode="email" autocapitalize="off" value="${v('email')}"></div>
+    <div class="field"><label>CEP</label><input id="cf-cep" inputmode="numeric" value="${v('cep')}" placeholder="preenche o endereço"></div>
+    <div class="field"><label>Endereço (rua e número) *</label><input id="cf-endereco" value="${v('endereco')}" autocapitalize="characters" style="text-transform:uppercase"></div>
+    <div class="field"><label>Bairro</label><input id="cf-bairro" value="${v('bairro')}" autocapitalize="characters" style="text-transform:uppercase"></div>
+    <div class="row" style="gap:10px"><div class="field" style="flex:3"><label>Cidade *</label><input id="cf-cidade" list="cf-cidades" value="${v('cidade')}" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase"><datalist id="cf-cidades"></datalist></div>
+      <div class="field" style="flex:1"><label>UF *</label><select id="cf-uf">${UFS.map(u=>`<option${u===ufAtual?' selected':''}>${u}</option>`).join('')}</select></div></div>
+    <button class="btn rosa" id="cf-salvar" style="margin-top:4px">${c?'Salvar alterações':'Cadastrar cliente'}</button>
+    <div class="muted" style="margin-top:10px;font-size:12px">* obrigatório. Informe ao menos um telefone. O cadastro vai para o Hatus pela ponte, como os pedidos.</div>`);
+  let cidades=[];
+  const encherCidades=()=>{ const uf=$('#cf-uf').value; $('#cf-cidades').innerHTML=cidades.filter(x=>x.uf===uf).map(x=>`<option value="${esc(x.nome)}">`).join(''); };
+  carregarCidades().then(l=>{ cidades=l; encherCidades(); }).catch(e=>console.warn('cidades',e));
+  $('#cf-uf').onchange=encherCidades;
+  $('#cf-cep').onblur=async()=>{
+    const cep=digitos($('#cf-cep').value); if(cep.length!==8||!navigator.onLine) return;
+    try{ const r=await fetch('https://viacep.com.br/ws/'+cep+'/json/').then(x=>x.json()); if(r.erro) return;
+      if(!$('#cf-endereco').value&&r.logradouro) $('#cf-endereco').value=(r.logradouro+', ').toUpperCase();
+      if(!$('#cf-bairro').value&&r.bairro) $('#cf-bairro').value=r.bairro.toUpperCase();
+      if(r.uf){ $('#cf-uf').value=r.uf; encherCidades(); }
+      if(r.localidade) $('#cf-cidade').value=semAcento(r.localidade);
+    }catch(e){}
+  };
+  $('#cf-salvar').onclick=()=>salvarCliente(c);
+};
+function salvarCliente(c){
+  const d={}; CAMPOS_CLI.forEach(k=>{ const el=$('#cf-'+k); d[k]=el?String(el.value||'').trim():''; });
+  ['nome','nome_fantasia','inscricao','endereco','bairro'].forEach(k=>d[k]=d[k].toUpperCase());
+  d.cidade=semAcento(d.cidade); d.email=d.email.toLowerCase(); d.cnpj_cpf=digitos(d.cnpj_cpf); d.cep=digitos(d.cep);
+  if(d.nome.length<3){ toast('Informe o nome do cliente.'); return; }
+  if(d.cnpj_cpf.length===11?!cpfValido(d.cnpj_cpf):d.cnpj_cpf.length===14?!cnpjValido(d.cnpj_cpf):true){ toast('CPF ou CNPJ inválido.'); return; }
+  if(!d.endereco){ toast('Informe o endereço.'); return; }
+  if(!d.cidade){ toast('Informe a cidade.'); return; }
+  const cids=LS.get('cidades',[]); if(cids.length && !cids.some(x=>x.uf===d.uf && semAcento(x.nome)===d.cidade)){ toast('Cidade não encontrada em '+d.uf+'. Escolha da lista.',3500); return; }
+  if(!d.fone && !d.celular){ toast('Informe um telefone ou celular.'); return; }
+  const dup=DADOS.clientes.find(x=>digitos(x.cnpj_cpf)===d.cnpj_cpf && (!c||x.id!==c.id));
+  if(dup){ toast('Este CPF/CNPJ já é do cliente '+dup.nome+'.',3500); return; }
+  d.telefone=d.celular||d.fone;
+  const cad=LS.get('cadastros',[]);
+  if(!c){
+    const tempId=-Date.now();
+    cad.push({ id:uuid(), tempId, cliente_id:null, dados:d, criado_no_app:new Date().toISOString(), vendedor_id:DADOS.vendedor?DADOS.vendedor.id:null });
+    LS.set('cadastros',cad); aplicarCadastrosLocais(); LS.set('dados',DADOS);
+    fecharSheet(); renderClientes(); toast('Cliente cadastrado. Já pode fazer o pedido.',3000); syncCadastros(); abrirCliente(tempId); return;
+  }
+  // alteração: manda só o que mudou
+  const mud={}; CAMPOS_CLI.forEach(k=>{ const b=valorCli(c,k); const antes=k==='cnpj_cpf'||k==='cep'?digitos(b):b.trim(); if(d[k]!==antes) mud[k]=d[k]; });
+  if(!Object.keys(mud).length){ toast('Nada foi alterado.'); return; }
+  if(c.novo){ const q=cad.find(k=>k.tempId===c.id); if(q){ Object.assign(q.dados,mud); } }
+  else cad.push({ id:uuid(), tempId:null, cliente_id:c.id, dados:mud, criado_no_app:new Date().toISOString(), vendedor_id:DADOS.vendedor?DADOS.vendedor.id:null });
+  Object.assign(c,mud); if(mud.celular!=null||mud.fone!=null) c.telefone=c.celular||c.fone;
+  LS.set('cadastros',cad); LS.set('dados',DADOS);
+  fecharSheet(); renderClientes(); toast('Cadastro alterado. Vai para o Hatus na próxima sincronização.',3000); syncCadastros(); abrirCliente(c.id);
+}
+let sincCad=false;
+async function syncCadastros(){
+  if(sincCad||!navigator.onLine||!DADOS.vendedor) return; sincCad=true;
+  const cad=LS.get('cadastros',[]);
+  for(const k of cad.filter(x=>x.status!=='enviado_nuvem')){
+    try{
+      const { error } = await sb.from('clientes_app').insert({ id:k.id, vendedor_id:k.vendedor_id||DADOS.vendedor.id, cliente_id:k.cliente_id, dados:k.dados, criado_no_app:k.criado_no_app });
+      if(error && !String(error.message||'').match(/duplicate|already exists/i)) throw error;
+      k.status='enviado_nuvem'; k.erro=null;
+    }catch(e){ k.erro=e.message||String(e); console.warn('cad',e); }
+  }
+  LS.set('cadastros',cad); sincCad=false;
+}
+async function atualizarCadastros(){
+  if(!navigator.onLine) return;
+  const cad=LS.get('cadastros',[]); const ids=cad.filter(k=>k.nuvem_status!=='importado').map(k=>k.id); if(!ids.length) return;
+  const { data } = await sb.from('clientes_app').select('id,status,codcli_hatus,erro').in('id',ids); if(!data) return;
+  let mudou=false;
+  for(const r of data){
+    const k=cad.find(x=>x.id===r.id); if(!k) continue;
+    k.nuvem_status=r.status; k.erro=r.erro;
+    if(r.status==='importado' && k.tempId && r.codcli_hatus){
+      const novo=r.codcli_hatus, velho=k.tempId;
+      const t=DADOS.clientes.find(x=>x.id===velho);
+      if(DADOS.clientes.some(x=>x.id===novo)) DADOS.clientes=DADOS.clientes.filter(x=>x.id!==velho); else if(t){ t.id=novo; delete t.novo; }
+      const fila=LS.get('fila',[]); fila.forEach(p=>{ if(p.cliente_id===velho) p.cliente_id=novo; }); LS.set('fila',fila);
+      if(carrinho.cliente===velho){ carrinho.cliente=novo; salvarCarrinho(); }
+      mudou=true;
+    }
+  }
+  LS.set('cadastros',cad); if(mudou){ LS.set('dados',DADOS); renderClientes(); }
+}
 
 // ---------- HISTÓRICO ----------
 window.verHistorico = async (cliId)=>{
@@ -623,12 +747,15 @@ window.oferecerWhats=(pid,depoisDeEnviar)=>{
 let sincronizando=false;
 async function syncFila(){
   if(sincronizando||!navigator.onLine||!DADOS.vendedor) return;
-  const fila=LS.get('fila',[]); if(!fila.length){ atualizaFilaPill(); return; }
+  await syncCadastros();
+  const fila=LS.get('fila',[]); if(!fila.length){ atualizaFilaPill(); atualizarCadastros().catch(()=>{}); return; }
   sincronizando=true;
   for(const p of fila.filter(x=>x.status!=='enviado_nuvem')){
     p.erro=null; if(!p.vendedor_id && DADOS.vendedor) p.vendedor_id=DADOS.vendedor.id;
     try{
-      const { error:e1 } = await sb.from('pedidos_app').insert({ id:p.id, vendedor_id:p.vendedor_id, cliente_id:p.cliente_id, forma_pgto_id:p.forma_pgto_id, data_entrega:p.data_entrega, observacao:p.observacao, total:p.total, desconto:p.desconto||0, desconto_pct:p.desconto_pct||0, criado_no_app:p.criado_no_app, ...(p.altera_id?{altera_id:p.altera_id}:{}) });
+      const cn=p.cliente_id<0?(LS.get('cadastros',[]).find(k=>k.tempId===p.cliente_id)||{}).id:null;
+      if(p.cliente_id<0 && !cn) throw new Error('cadastro do cliente não encontrado neste celular');
+      const { error:e1 } = await sb.from('pedidos_app').insert({ id:p.id, vendedor_id:p.vendedor_id, cliente_id:p.cliente_id<0?null:p.cliente_id, ...(cn?{cliente_novo_id:cn}:{}), forma_pgto_id:p.forma_pgto_id, data_entrega:p.data_entrega, observacao:p.observacao, total:p.total, desconto:p.desconto||0, desconto_pct:p.desconto_pct||0, criado_no_app:p.criado_no_app, ...(p.altera_id?{altera_id:p.altera_id}:{}) });
       if(e1 && !String(e1.message||'').match(/duplicate|already exists/i)) throw e1;
       const linhas=p.itens.map(i=>({ pedido_id:p.id, seq:i.seq, produto_id:i.produto_id, descricao:i.descricao, cor:i.cor, grade:i.grade, qtde:i.qtde, vrunit:i.vrunit, total:i.total }));
       const { error:e2 } = await sb.from('pedidos_app_itens').insert(linhas);
@@ -642,6 +769,7 @@ async function syncFila(){
 }
 async function atualizarStatus(){
   if(!navigator.onLine) return;
+  try{ await atualizarCadastros(); }catch(e){ console.warn('cad',e); }
   const fila=LS.get('fila',[]); const ids=fila.map(p=>p.id); if(!ids.length) return;
   const { data } = await sb.from('pedidos_app').select('id,status,codped_hatus,erro').in('id',ids);
   if(!data) return; const map={}; data.forEach(r=>map[r.id]=r);
