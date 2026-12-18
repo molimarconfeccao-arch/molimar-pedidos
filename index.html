@@ -653,7 +653,9 @@ function atualizaFilaPill(){
   const el=$('#fila-pill'); if(pend){ el.textContent=pend+' na fila'; el.classList.remove('hidden'); } else el.classList.add('hidden');
 }
 function renderEnviados(){
-  const filaTodos=LS.get('fila',[]); const fila=filaTodos.slice().reverse(); const el=$('#lista-enviados');
+  const filaTodos=LS.get('fila',[]); const el=$('#lista-enviados');
+  // esconde a versao antiga de um pedido que foi alterado (so a versao que vale aparece)
+  const fila=filaTodos.filter(p=>!(p.nuvem_status==='substituido'||p.nuvem_status==='cancelado'||filaTodos.some(x=>x.altera_id===p.id&&x.nuvem_status!=='erro'))).reverse();
   if(!fila.length){ el.innerHTML='<div class="emptystate"><div class="big">📤</div>Nenhum pedido enviado ainda.</div>'; return; }
   el.innerHTML=fila.map(p=>{
     const c=DADOS.clientes.find(x=>x.id===p.cliente_id);
