@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e65100">
+<title>Molimar · TREINO</title>
+<link rel="manifest" href="manifest-treino.json">
+<link rel="icon" href="icon-treino-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon-treino.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Molimar Treino">
+<style>
+:root{
+  --azul:#1f2d5a; --azul2:#2c3f7e; --rosa:#c2185b; --ok:#2e7d32; --erro:#c62828;
+  --bg:#f3f4f8; --card:#fff; --linha:#e6e8f0; --txt:#1a1d2b; --sub:#6b7085;
+  --sombra:0 1px 3px rgba(20,25,60,.08),0 1px 2px rgba(20,25,60,.06);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);font-size:16px;overscroll-behavior-y:none}
+.hidden{display:none!important}
+button{font-family:inherit;font-size:16px;cursor:pointer;border:none;border-radius:12px}
+input,select,textarea{font-family:inherit;font-size:16px;width:100%;padding:13px 14px;border:1px solid var(--linha);border-radius:12px;background:#fff;color:var(--txt)}
+input:focus,select:focus,textarea:focus{outline:none;border:2px solid var(--rosa);background:#fffbea;box-shadow:0 0 0 4px rgba(194,24,91,.18)}
+.cli-destaque{background:var(--azul);color:#fff;border-radius:14px;padding:12px 14px;margin:0 0 12px}
+.cli-destaque .rot{font-size:12px;opacity:.75;text-transform:uppercase;letter-spacing:.5px}
+.cli-destaque .nm{font-size:20px;font-weight:800;line-height:1.2;margin-top:2px}
+.filtros{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}
+.filtros button{flex:1;min-width:64px;padding:9px 6px;border-radius:999px;background:#fff;border:1px solid var(--linha);color:var(--azul);font-size:14px;font-weight:700}
+.filtros button.on{background:var(--azul);color:#fff;border-color:var(--azul)}
+.hist-num{display:inline-block;background:var(--azul);color:#fff;font-size:19px;font-weight:800;padding:5px 12px;border-radius:10px;letter-spacing:.3px}
+label{display:block;font-size:13px;color:var(--sub);margin:0 0 6px 2px}
+.field{margin-bottom:14px}
+.btn{background:var(--azul);color:#fff;padding:14px;border-radius:12px;width:100%;font-weight:600}
+.btn:active{opacity:.85}
+.btn.sec{background:#eef0f7;color:var(--azul)}
+.btn.rosa{background:var(--rosa)}
+.btn.sm{width:auto;padding:9px 14px;font-size:14px;border-radius:10px}
+.faixa-treino{background:#ffb300;color:#3e2700;font-weight:800;font-size:13px;text-align:center;padding:5px 8px;letter-spacing:.3px}
+.topbar{position:sticky;top:0;z-index:20;background:#e65100;color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:10px}
+.topbar h1{font-size:17px;margin:0;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .back{background:rgba(255,255,255,.15);color:#fff;width:34px;height:34px;border-radius:9px;font-size:18px;display:flex;align-items:center;justify-content:center}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 90px}
+.card{background:var(--card);border-radius:14px;box-shadow:var(--sombra);padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:12px}
+.listitem{background:var(--card);border-radius:12px;box-shadow:var(--sombra);padding:13px 14px;margin-bottom:9px;display:flex;align-items:center;gap:12px}
+.listitem:active{background:#fafbff}
+.listitem .main{flex:1;min-width:0}
+.listitem .nome{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.listitem .sub{font-size:13px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chev{color:#c3c6d4;font-size:20px}
+.search{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 8px}
+.search input{border:2px solid var(--azul);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%231f2d5c' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center;padding:15px 14px 15px 44px;font-size:17px;font-weight:600;box-shadow:0 3px 12px rgba(31,45,92,.15)}
+.search input::placeholder{color:#6b7395;font-weight:500}
+.search input:focus{border-color:var(--rosa);box-shadow:0 0 0 4px rgba(194,24,91,.15)}
+.pill{display:inline-block;padding:4px 10px;border-radius:999px;background:#eef0f7;color:var(--azul);font-size:12px;font-weight:600}
+.pill.ok{background:#e6f4ea;color:var(--ok)}
+.pill.erro{background:#fdeaea;color:var(--erro)}
+.pill.aguard{background:#fff3e0;color:#e65100}
+.tabbar{position:fixed;bottom:0;left:0;right:0;z-index:20;background:#fff;border-top:1px solid var(--linha);display:flex;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);max-width:560px;margin:0 auto}
+.tabbar button{flex:1;background:none;border-radius:10px;padding:7px 2px;color:var(--sub);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabbar button.on{color:var(--azul)}
+.tabbar .ic{font-size:21px;line-height:1}
+.emptystate{text-align:center;color:var(--sub);padding:50px 20px}
+.emptystate .big{font-size:38px;margin-bottom:10px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:4px;margin-top:6px}
+.gcel{text-align:center;min-width:0}
+.gcel label{text-align:center;margin:0 0 4px 0;font-weight:800;color:#fff;background:var(--azul);font-size:12px;padding:5px 0;border-radius:7px;letter-spacing:.3px}
+.gcel input{padding:10px 0;text-align:center;font-weight:800;font-size:16px;border-radius:8px;border:2px solid #c9cfe4;-moz-appearance:textfield}
+.gcel input:focus{border-color:var(--rosa);box-shadow:0 0 0 3px rgba(194,24,91,.18)}
+.gcel input.tem{background:#fde7ef;border-color:var(--rosa);color:var(--rosa)}
+.gcel .gnum{display:block;font-size:10px;font-weight:700;color:var(--rosa);line-height:12px;height:12px;margin-bottom:2px}
+.grade-box{background:#f3f5fb;border:1px solid var(--linha);border-radius:12px;padding:8px 6px}
+.gcel input::-webkit-outer-spin-button,.gcel input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.cores{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0}
+.cor{padding:7px 13px;border-radius:999px;border:1.5px solid var(--linha);background:#fff;font-size:14px}
+.cor.on{border-color:var(--azul);background:var(--azul);color:#fff}
+.total-bar{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 62px);left:0;right:0;max-width:560px;margin:0 auto;padding:0 14px;z-index:15}
+.total-bar .inner{background:var(--azul);color:#fff;border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 20px rgba(20,25,60,.25)}
+.total-bar .vlr{font-size:19px;font-weight:700;flex:1}
+.toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#1a1d2b;color:#fff;padding:12px 18px;border-radius:12px;z-index:50;font-size:14px;max-width:90%;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.offline{background:#fff3e0;color:#e65100;text-align:center;font-size:12px;padding:5px;font-weight:600}
+.sheet-bg{position:fixed;inset:0;background:rgba(10,12,30,.45);z-index:40;display:flex;align-items:flex-end}
+.sheet{background:#fff;width:100%;max-width:560px;margin:0 auto;border-radius:18px 18px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);max-height:88vh;overflow:auto}
+.sheet h3{margin:4px 0 14px}
+.itemcart{border:1px solid var(--linha);border-radius:12px;padding:11px 12px;margin-bottom:9px}
+.itemcart .top{display:flex;gap:8px;align-items:baseline}
+.itemcart .top .d{font-weight:600;flex:1}
+.muted{color:var(--sub);font-size:13px}
+.big-num{font-size:22px;font-weight:700}
+.center{text-align:center}
+.logo{font-weight:800;letter-spacing:1px;font-size:26px;color:var(--azul)}
+a{color:var(--azul)}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="scr-login">
+  <div class="wrap" style="padding-top:12vh">
+    <div class="center" style="margin-bottom:26px">
+      <div class="logo">MOLIMAR</div>
+      <div class="muted">Pedidos · Força de vendas</div>
+    </div>
+    <div class="card">
+      <div class="field"><label>E-mail ou celular</label><input id="in-email" type="text" autocomplete="username" autocapitalize="off" placeholder="seu e-mail ou celular com DDD"></div>
+      <div class="field"><label>Senha</label><input id="in-senha" type="password" autocomplete="current-password" placeholder="sua senha"></div>
+      <button class="btn" id="btn-login">Entrar</button>
+      <div id="login-erro" class="pill erro hidden" style="margin-top:12px;display:block;text-align:center"></div>
+    </div>
+    <button class="btn sec btn-instalar hidden" style="margin-top:16px" onclick="instalarApp()">📲 Instalar na tela inicial</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <div id="off" class="offline hidden">Sem internet — trabalhando offline. Os pedidos serão enviados quando voltar.</div>
+  <div class="faixa-treino">🎓 MODO TREINO · nada é enviado ao Hatus</div>
+  <div class="topbar">
+    <button id="btn-back" class="back hidden">‹</button>
+    <h1 id="titulo">Clientes</h1>
+    <span id="fila-pill" class="pill aguard hidden" style="color:#e65100"></span>
+  </div>
+
+  <!-- CLIENTES -->
+  <div id="tab-clientes" class="wrap">
+    <div class="search"><input id="busca-cli" placeholder="Buscar cliente" autocomplete="off"></div>
+    <button class="btn btn-instalar hidden" style="margin:0 0 10px;background:var(--rosa)" onclick="instalarApp()">📲 Instalar o app na tela inicial</button>
+    <button class="btn sec" style="margin:0 0 10px" onclick="formCliente()">＋ Novo cliente</button>
+    <div id="lista-clientes"></div>
+  </div>
+
+  <!-- NOVO PEDIDO: produtos -->
+  <div id="tab-pedido" class="wrap hidden">
+    <div class="card" style="padding:11px 14px"><div class="row"><div class="main" style="flex:1"><div class="muted">Cliente</div><div id="ped-cliente" style="font-weight:600"></div></div></div></div>
+    <div class="search"><input id="busca-prod" placeholder="Buscar produto (código ou nome)" autocomplete="off"></div>
+    <div id="lista-produtos"></div>
+  </div>
+
+  <!-- HISTORICO / MEUS PEDIDOS -->
+  <div id="tab-hist" class="wrap hidden">
+    <div id="hist-cli" style="font-weight:800;color:var(--azul);font-size:17px;margin:2px 2px 8px"></div>
+    <div class="filtros" id="filtro-hist">
+      <button data-f="hoje" onclick="filtroHist('hoje')">Hoje</button>
+      <button data-f="mes" onclick="filtroHist('mes')">Este mês</button>
+      <button data-f="periodo" onclick="filtroHist('periodo')">Período</button>
+      <button data-f="todos" onclick="filtroHist('todos')">Todas</button>
+    </div>
+    <div id="periodo-hist" class="row hidden" style="gap:8px;margin-bottom:10px">
+      <div class="field" style="flex:1;margin:0"><label>De</label><input id="hist-de" type="date"></div>
+      <div class="field" style="flex:1;margin:0"><label>Até</label><input id="hist-ate" type="date"></div>
+    </div>
+    <div id="resumo-hist" class="muted" style="margin:0 2px 10px;font-weight:600"></div>
+    <div id="lista-hist"></div>
+  </div>
+  <div id="tab-enviados" class="wrap hidden">
+    <div class="filtros" id="filtro-env">
+      <button data-f="hoje" onclick="filtroEnviados('hoje')">Hoje</button>
+      <button data-f="mes" onclick="filtroEnviados('mes')">Este mês</button>
+      <button data-f="periodo" onclick="filtroEnviados('periodo')">Período</button>
+      <button data-f="todos" onclick="filtroEnviados('todos')">Todos</button>
+    </div>
+    <div id="periodo-env" class="row hidden" style="gap:8px;margin-bottom:10px">
+      <div class="field" style="flex:1;margin:0"><label>De</label><input id="env-de" type="date"></div>
+      <div class="field" style="flex:1;margin:0"><label>Até</label><input id="env-ate" type="date"></div>
+    </div>
+    <div id="resumo-env" class="muted" style="margin:0 2px 10px;font-weight:600"></div>
+    <div id="lista-enviados"></div>
+  </div>
+
+  <div id="total-bar" class="total-bar hidden"><div class="inner"><div class="vlr" id="tb-vlr">R$ 0,00</div><button class="btn rosa sm" id="btn-ver-carrinho" style="width:auto">Ver pedido (<span id="tb-qtd">0</span>)</button></div></div>
+
+  <div class="tabbar">
+    <button data-tab="clientes" class="on"><span class="ic">👥</span>Clientes</button>
+    <button data-tab="enviados"><span class="ic">📤</span>Enviados</button>
+    <button id="tb-sair"><span class="ic">⏻</span>Sair</button>
+  </div>
+</div>
+
+<div id="sheet-root"></div>
+<div id="toast-root"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL = "https://nsfmybfhwktovgfiymjy.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_lNtnVz4gKIKzPT6Ek4Pi8g_k8-4aZiy";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+// ===== MODO TREINO: nenhuma gravacao chega na nuvem; envios sao simulados =====
+(()=>{
+  const ok=(data)=>{ const p=Promise.resolve({data:data??null,error:null}); const c=new Proxy(function(){},{ get:(o,k)=>k==='then'?p.then.bind(p):k==='catch'?p.catch.bind(p):k==='finally'?p.finally.bind(p):()=>c, apply:()=>c }); return c; };
+  const _from=sb.from.bind(sb), _rpc=sb.rpc.bind(sb);
+  sb.from=(t)=>{
+    const q=_from(t);
+    for(const m of ['insert','upsert','update','delete']) q[m]=()=>ok(null);
+    if(t==='pedidos_app'||t==='clientes_app'){ // status: tudo "importado" (simulado)
+      q.select=()=>{ let ids=[]; const c=new Proxy({},{get:(o,k)=>{
+        if(k==='in') return (col,v)=>{ ids=v||[]; return c; };
+        if(k==='then'||k==='catch'||k==='finally'){ const p=Promise.resolve({data:ids.map(id=>({id,status:'importado',codped_hatus:null,codcli_hatus:null,erro:null})),error:null}); return p[k].bind(p); }
+        return ()=>c; }}); return c; };
+    }
+    return q;
+  };
+  sb.rpc=(fn,args)=> fn==='email_do_login' ? _rpc(fn,args) : ok(null);
+})();
+
+const $ = s => document.querySelector(s);
+const brl = n => "R$ " + (Number(n)||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const LS = { get:(k,d)=>{try{return JSON.parse(localStorage.getItem("molt_"+k))??d}catch(e){return d}}, set:(k,v)=>localStorage.setItem("molt_"+k,JSON.stringify(v)) };
+const uuid = ()=> (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c=='x'?r:(r&3|8)).toString(16)}));
+
+let DADOS = { vendedor:null, clientes:[], produtos:[], grupos:{}, formas:[], coresCli:{} };
+let carrinho = { cliente:null, itens:[] };
+let historico = {};
+let online = navigator.onLine;
+
+function toast(msg,ms=2200){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; $('#toast-root').appendChild(t); setTimeout(()=>t.remove(),ms); }
+function setOnline(v){ online=v; $('#off').classList.toggle('hidden',v); if(v){ syncFila(); } }
+window.addEventListener('online',()=>setOnline(true));
+window.addEventListener('offline',()=>setOnline(false));
+
+// ---------- LOGIN ----------
+$('#btn-login').onclick = async ()=>{
+  const ident=$('#in-email').value.trim(), senha=$('#in-senha').value;
+  if(!ident||!senha){ loginErro("Preencha o e-mail (ou celular) e a senha."); return; }
+  $('#btn-login').textContent="Entrando..."; $('#btn-login').disabled=true;
+  let email=ident;
+  if(!ident.includes('@')){
+    // login pelo celular: descobre o e-mail de login ligado a esse celular
+    const r=await sb.rpc('email_do_login',{ ident });
+    if(r.error||!r.data){ $('#btn-login').textContent="Entrar"; $('#btn-login').disabled=false;
+      loginErro(r.error&&/fetch|network/i.test(String(r.error.message))?"Sem conexão com o servidor. Verifique a internet.":"Celular não cadastrado. Confira o número com DDD ou entre pelo e-mail."); return; }
+    email=r.data;
+  }
+  const { error } = await sb.auth.signInWithPassword({ email, password:senha });
+  $('#btn-login').textContent="Entrar"; $('#btn-login').disabled=false;
+  if(error){
+    const m=String(error.message||error);
+    if(/invalid login credentials/i.test(m)) loginErro(ident.includes('@')?"E-mail ou senha incorretos.":"Celular ou senha incorretos.");
+    else if(/email not confirmed/i.test(m)) loginErro("Conta ainda não confirmada. Fale com o escritório.");
+    else if(/fetch|network/i.test(m)) loginErro("Sem conexão com o servidor. Verifique a internet.");
+    else loginErro("Erro: "+m);
+    return;
+  }
+  iniciar();
+};
+function loginErro(m){ const e=$('#login-erro'); e.textContent=m; e.classList.remove('hidden'); }
+
+// ---------- CARREGAR DADOS ----------
+async function iniciar(){
+  $('#scr-login').classList.add('hidden'); $('#app').classList.remove('hidden');
+  setOnline(navigator.onLine);
+  // cache primeiro (abre rápido / offline)
+  DADOS = LS.get('dados', DADOS); carrinho = LS.get('carrinho', carrinho);
+  if(DADOS.clientes.length){ renderClientes(); atualizaCarrinhoBar(); }
+  atualizaFilaPill();
+  if(navigator.onLine){ await baixarDados(); }
+}
+async function baixarDados(){
+  try{
+    const { data:{ user } } = await sb.auth.getUser();
+    const [v,cli,prod,gr,fp,cc] = await Promise.all([
+      sb.from('vendedores').select('*').eq('user_id', user.id).maybeSingle(),
+      sb.from('clientes').select('*').order('nome'),
+      sb.from('produtos').select('*').eq('ativo',true).order('descricao'),
+      sb.from('grupos').select('*'),
+      sb.from('formas_pagamento').select('*').eq('ativo',true).order('id'),
+      sb.from('cliente_produto_cor').select('*')
+    ]);
+    if(v.data) DADOS.vendedor=v.data;
+    if(cli.data){ DADOS.clientes=cli.data; aplicarCadastrosLocais(); }
+    if(prod.data) DADOS.produtos=prod.data;
+    if(gr.data){ DADOS.grupos={}; gr.data.forEach(g=>DADOS.grupos[g.id]=g); }
+    if(fp.data) DADOS.formas=fp.data;
+    if(cc.data){ DADOS.coresCli={}; cc.data.forEach(r=>{ (DADOS.coresCli[r.cliente_id]=DADOS.coresCli[r.cliente_id]||{})[r.produto_id]=r.cor; }); }
+    LS.set('dados',DADOS);
+    if(DADOS.vendedor) $('#titulo').dataset.vend = DADOS.vendedor.nome;
+    renderClientes();
+    syncFila();
+  }catch(e){ console.warn('baixarDados',e); }
+}
+
+// ---------- CLIENTES ----------
+function renderClientes(){
+  const q=($('#busca-cli').value||'').toLowerCase();
+  const qd=q.replace(/\D/g,'');
+  const lista=DADOS.clientes.filter(c=> !q || (c.nome||'').toLowerCase().includes(q) || (c.nome_fantasia||'').toLowerCase().includes(q) || (c.cidade||'').toLowerCase().includes(q) || (qd.length>=4 && String(c.cnpj_cpf||'').includes(qd)));
+  const el=$('#lista-clientes');
+  if(!lista.length){ el.innerHTML='<div class="emptystate"><div class="big">👥</div>Nenhum cliente encontrado.</div>'; return; }
+  el.innerHTML = lista.slice(0,300).map(c=>`<div class="listitem" onclick="abrirCliente(${c.id})"><div class="main"><div class="nome">${esc(c.nome)}</div><div class="sub">${esc(c.cidade||'')}${c.uf?' · '+esc(c.uf):''}</div></div>${c.novo?'<span class="pill aguard">novo</span>':''}<span class="chev">›</span></div>`).join('');
+}
+$('#busca-cli').oninput = renderClientes;
+
+window.abrirCliente = (id)=>{
+  const c=DADOS.clientes.find(x=>x.id===id); if(!c) return;
+  sheet(`<h3>${esc(c.nome)}</h3>
+    <div class="muted" style="margin-bottom:14px">${c.nome_fantasia?esc(c.nome_fantasia)+'<br>':''}${c.cnpj_cpf?esc(c.cnpj_cpf)+'<br>':''}${c.endereco?esc(c.endereco)+(c.bairro?' - '+esc(c.bairro):'')+'<br>':''}${esc(c.cidade||'')}${c.uf?' · '+esc(c.uf):''}${c.telefone?'<br>'+esc(c.telefone):''}${c.novo?'<br><b style="color:#e65100">Cliente novo: entra no Hatus na próxima sincronização</b>':''}${(()=>{ const k=LS.get('cadastros',[]).find(x=>(x.tempId===c.id||x.cliente_id===c.id)&&x.nuvem_status==='erro'); return k?'<br><b style="color:var(--erro)">Erro no cadastro: '+esc(k.erro||'')+'</b>':''; })()}</div>
+    <button class="btn" onclick="novoPedido(${id})">Novo pedido</button>
+    ${c.novo?'':`<button class="btn sec" style="margin-top:9px" onclick="verHistorico(${id})">Ver histórico de compras</button>`}
+    <button class="btn sec" style="margin-top:9px" onclick="formCliente(${id})">✏️ Alterar cadastro</button>`);
+};
+
+// ---------- CADASTRO DE CLIENTES (incluir e alterar; excluir só no escritório) ----------
+const UFS=['AC','AL','AM','AP','BA','CE','DF','ES','GO','MA','MG','MS','MT','PA','PB','PE','PI','PR','RJ','RN','RO','RR','RS','SC','SE','SP','TO'];
+const CAMPOS_CLI=['nome','nome_fantasia','cnpj_cpf','inscricao','fone','celular','email','cep','endereco','bairro','cidade','uf'];
+const semAcento=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+const digitos=s=>String(s||'').replace(/\D/g,'');
+function cpfValido(c){ c=digitos(c); if(c.length!==11||/^(\d)\1+$/.test(c)) return false; let s=0; for(let i=0;i<9;i++) s+=c[i]*(10-i); let d=(s*10)%11%10; if(d!=c[9]) return false; s=0; for(let i=0;i<10;i++) s+=c[i]*(11-i); d=(s*10)%11%10; return d==c[10]; }
+function cnpjValido(c){ c=digitos(c); if(c.length!==14||/^(\d)\1+$/.test(c)) return false; const calc=n=>{ let s=0,p=n-7; for(let i=0;i<n;i++){ s+=c[i]*p--; if(p<2)p=9; } const r=s%11; return r<2?0:11-r; }; return calc(12)==c[12] && calc(13)==c[13]; }
+async function carregarCidades(){
+  let cid=LS.get('cidades',null); if(cid&&cid.length) return cid;
+  if(!navigator.onLine) return [];
+  cid=[]; for(let i=0;;i+=1000){ const {data,error}=await sb.from('cidades').select('codigo,nome,uf').order('codigo').range(i,i+999); if(error||!data) break; cid=cid.concat(data); if(data.length<1000) break; }
+  if(cid.length) LS.set('cidades',cid); return cid;
+}
+function cadastrosPendentes(){ return LS.get('cadastros',[]).filter(c=>c.nuvem_status!=='importado'); }
+// mantém na lista os clientes novos/alterações que ainda não voltaram do Hatus
+function aplicarCadastrosLocais(){
+  for(const c of cadastrosPendentes()){
+    if(c.tempId){ if(!DADOS.clientes.some(x=>x.id===c.tempId)) DADOS.clientes.push(Object.assign({ id:c.tempId, novo:true, vendedor_id:DADOS.vendedor?DADOS.vendedor.id:null }, c.dados)); }
+    else { const x=DADOS.clientes.find(y=>y.id===c.cliente_id); if(x) Object.assign(x,c.dados); }
+  }
+  DADOS.clientes.sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||'')));
+}
+// valor atual de um campo do cadastro (clientes antigos só têm "telefone")
+function valorCli(c,k){ if(!c) return ''; if(k==='celular' && c.celular==null && c.fone==null) return c.telefone||''; return c[k]==null?'':String(c[k]); }
+window.formCliente=async(id)=>{
+  const c=id!=null?DADOS.clientes.find(x=>x.id===id):null;
+  if(c&&c.novo){ const q=LS.get('cadastros',[]).find(k=>k.tempId===c.id); if(q&&q.status==='enviado_nuvem'){ toast('Este cliente novo ainda está entrando no Hatus. Aguarde alguns minutos para alterar.',3500); return; } }
+  const v=k=>esc(valorCli(c,k));
+  const ufAtual=(c&&c.uf)||'SP';
+  sheet(`<div class="row" style="margin-bottom:6px"><button class="btn sec sm" onclick="${c?`abrirCliente(${c.id})`:'fecharSheet()'}">‹ Voltar</button><h3 style="margin:0;flex:1">${c?'Alterar cadastro':'Novo cliente'}</h3></div>
+    <div class="field"><label>Nome / Razão social *</label><input id="cf-nome" value="${v('nome')}" autocapitalize="characters" style="text-transform:uppercase"></div>
+    <div class="field"><label>Nome fantasia</label><input id="cf-nome_fantasia" value="${v('nome_fantasia')}" autocapitalize="characters" style="text-transform:uppercase"></div>
+    <div class="row" style="gap:10px"><div class="field" style="flex:1"><label>CPF ou CNPJ *</label><input id="cf-cnpj_cpf" inputmode="numeric" value="${v('cnpj_cpf')}"></div>
+      <div class="field" style="flex:1"><label>Inscrição estadual</label><input id="cf-inscricao" value="${v('inscricao')}" placeholder="ou ISENTO" autocapitalize="characters" style="text-transform:uppercase"></div></div>
+    <div class="row" style="gap:10px"><div class="field" style="flex:1"><label>Telefone</label><input id="cf-fone" type="tel" inputmode="tel" value="${v('fone')}"></div>
+      <div class="field" style="flex:1"><label>Celular / WhatsApp</label><input id="cf-celular" type="tel" inputmode="tel" value="${v('celular')}"></div></div>
+    <div class="field"><label>E-mail</label><input id="cf-email" type="email" inputmode="email" autocapitalize="off" value="${v('email')}"></div>
+    <div class="field"><label>CEP</label><input id="cf-cep" inputmode="numeric" value="${v('cep')}" placeholder="preenche o endereço"></div>
+    <div class="field"><label>Endereço (rua e número) *</label><input id="cf-endereco" value="${v('endereco')}" autocapitalize="characters" style="text-transform:uppercase"></div>
+    <div class="field"><label>Bairro</label><input id="cf-bairro" value="${v('bairro')}" autocapitalize="characters" style="text-transform:uppercase"></div>
+    <div class="row" style="gap:10px"><div class="field" style="flex:3"><label>Cidade *</label><input id="cf-cidade" list="cf-cidades" value="${v('cidade')}" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase"><datalist id="cf-cidades"></datalist></div>
+      <div class="field" style="flex:1"><label>UF *</label><select id="cf-uf">${UFS.map(u=>`<option${u===ufAtual?' selected':''}>${u}</option>`).join('')}</select></div></div>
+    <button class="btn rosa" id="cf-salvar" style="margin-top:4px">${c?'Salvar alterações':'Cadastrar cliente'}</button>
+    <div class="muted" style="margin-top:10px;font-size:12px">* obrigatório. Informe ao menos um telefone. O cadastro vai para o Hatus pela ponte, como os pedidos.</div>`);
+  let cidades=[];
+  const encherCidades=()=>{ const uf=$('#cf-uf').value; $('#cf-cidades').innerHTML=cidades.filter(x=>x.uf===uf).map(x=>`<option value="${esc(x.nome)}">`).join(''); };
+  carregarCidades().then(l=>{ cidades=l; encherCidades(); }).catch(e=>console.warn('cidades',e));
+  $('#cf-uf').onchange=encherCidades;
+  $('#cf-cep').onblur=async()=>{
+    const cep=digitos($('#cf-cep').value); if(cep.length!==8||!navigator.onLine) return;
+    try{ const r=await fetch('https://viacep.com.br/ws/'+cep+'/json/').then(x=>x.json()); if(r.erro) return;
+      if(!$('#cf-endereco').value&&r.logradouro) $('#cf-endereco').value=(r.logradouro+', ').toUpperCase();
+      if(!$('#cf-bairro').value&&r.bairro) $('#cf-bairro').value=r.bairro.toUpperCase();
+      if(r.uf){ $('#cf-uf').value=r.uf; encherCidades(); }
+      if(r.localidade) $('#cf-cidade').value=semAcento(r.localidade);
+    }catch(e){}
+  };
+  $('#cf-salvar').onclick=()=>salvarCliente(c);
+};
+function salvarCliente(c){
+  const d={}; CAMPOS_CLI.forEach(k=>{ const el=$('#cf-'+k); d[k]=el?String(el.value||'').trim():''; });
+  ['nome','nome_fantasia','inscricao','endereco','bairro'].forEach(k=>d[k]=d[k].toUpperCase());
+  d.cidade=semAcento(d.cidade); d.email=d.email.toLowerCase(); d.cnpj_cpf=digitos(d.cnpj_cpf); d.cep=digitos(d.cep);
+  if(d.nome.length<3){ toast('Informe o nome do cliente.'); return; }
+  if(d.cnpj_cpf.length===11?!cpfValido(d.cnpj_cpf):d.cnpj_cpf.length===14?!cnpjValido(d.cnpj_cpf):true){ toast('CPF ou CNPJ inválido.'); return; }
+  if(!d.endereco){ toast('Informe o endereço.'); return; }
+  if(!d.cidade){ toast('Informe a cidade.'); return; }
+  const cids=LS.get('cidades',[]); if(cids.length && !cids.some(x=>x.uf===d.uf && semAcento(x.nome)===d.cidade)){ toast('Cidade não encontrada em '+d.uf+'. Escolha da lista.',3500); return; }
+  if(!d.fone && !d.celular){ toast('Informe um telefone ou celular.'); return; }
+  const dup=DADOS.clientes.find(x=>digitos(x.cnpj_cpf)===d.cnpj_cpf && (!c||x.id!==c.id));
+  if(dup){ toast('Este CPF/CNPJ já é do cliente '+dup.nome+'.',3500); return; }
+  d.telefone=d.celular||d.fone;
+  const cad=LS.get('cadastros',[]);
+  if(!c){
+    const tempId=-Date.now();
+    cad.push({ id:uuid(), tempId, cliente_id:null, dados:d, criado_no_app:new Date().toISOString(), vendedor_id:DADOS.vendedor?DADOS.vendedor.id:null });
+    LS.set('cadastros',cad); aplicarCadastrosLocais(); LS.set('dados',DADOS);
+    fecharSheet(); renderClientes(); toast('Cliente cadastrado. Já pode fazer o pedido.',3000); syncCadastros(); abrirCliente(tempId); return;
+  }
+  // alteração: manda só o que mudou
+  const mud={}; CAMPOS_CLI.forEach(k=>{ const b=valorCli(c,k); const antes=k==='cnpj_cpf'||k==='cep'?digitos(b):b.trim(); if(d[k]!==antes) mud[k]=d[k]; });
+  if(!Object.keys(mud).length){ toast('Nada foi alterado.'); return; }
+  if(c.novo){ const q=cad.find(k=>k.tempId===c.id); if(q){ Object.assign(q.dados,mud); } }
+  else cad.push({ id:uuid(), tempId:null, cliente_id:c.id, dados:mud, criado_no_app:new Date().toISOString(), vendedor_id:DADOS.vendedor?DADOS.vendedor.id:null });
+  Object.assign(c,mud); if(mud.celular!=null||mud.fone!=null) c.telefone=c.celular||c.fone;
+  LS.set('cadastros',cad); LS.set('dados',DADOS);
+  fecharSheet(); renderClientes(); toast('Cadastro alterado. Vai para o Hatus na próxima sincronização.',3000); syncCadastros(); abrirCliente(c.id);
+}
+let sincCad=false;
+async function syncCadastros(){
+  if(sincCad||!navigator.onLine||!DADOS.vendedor) return; sincCad=true;
+  const cad=LS.get('cadastros',[]);
+  for(const k of cad.filter(x=>x.status!=='enviado_nuvem')){
+    try{
+      const { error } = await sb.from('clientes_app').insert({ id:k.id, vendedor_id:k.vendedor_id||DADOS.vendedor.id, cliente_id:k.cliente_id, dados:k.dados, criado_no_app:k.criado_no_app });
+      if(error && !String(error.message||'').match(/duplicate|already exists/i)) throw error;
+      k.status='enviado_nuvem'; k.erro=null;
+    }catch(e){ k.erro=e.message||String(e); console.warn('cad',e); }
+  }
+  LS.set('cadastros',cad); sincCad=false;
+}
+async function atualizarCadastros(){
+  if(!navigator.onLine) return;
+  const cad=LS.get('cadastros',[]); const ids=cad.filter(k=>k.nuvem_status!=='importado').map(k=>k.id); if(!ids.length) return;
+  const { data } = await sb.from('clientes_app').select('id,status,codcli_hatus,erro').in('id',ids); if(!data) return;
+  let mudou=false;
+  for(const r of data){
+    const k=cad.find(x=>x.id===r.id); if(!k) continue;
+    k.nuvem_status=r.status; k.erro=r.erro;
+    if(r.status==='importado' && k.tempId && r.codcli_hatus){
+      const novo=r.codcli_hatus, velho=k.tempId;
+      const t=DADOS.clientes.find(x=>x.id===velho);
+      if(DADOS.clientes.some(x=>x.id===novo)) DADOS.clientes=DADOS.clientes.filter(x=>x.id!==velho); else if(t){ t.id=novo; delete t.novo; }
+      const fila=LS.get('fila',[]); fila.forEach(p=>{ if(p.cliente_id===velho) p.cliente_id=novo; }); LS.set('fila',fila);
+      if(carrinho.cliente===velho){ carrinho.cliente=novo; salvarCarrinho(); }
+      mudou=true;
+    }
+  }
+  LS.set('cadastros',cad); if(mudou){ LS.set('dados',DADOS); renderClientes(); }
+}
+
+// ---------- HISTÓRICO ----------
+let histAtual=null;
+window.verHistorico = async (cliId)=>{
+  fecharSheet();
+  mostrarTab('hist'); $('#titulo').textContent='Histórico de compras'; showBack(()=>mostrarTab('clientes',true));
+  const c=DADOS.clientes.find(x=>x.id===cliId); $('#hist-cli').textContent=c?c.nome:'';
+  const el=$('#lista-hist'); el.innerHTML='<div class="emptystate">Carregando...</div>'; $('#resumo-hist').textContent='';
+  let peds=historico[cliId];
+  if(!peds && navigator.onLine){ const {data}=await sb.from('historico_pedidos').select('*').eq('cliente_id',cliId).order('data',{ascending:false}).limit(1000); peds=data||[]; historico[cliId]=peds; }
+  histAtual={cliId, peds:peds||[]};
+  renderHist();
+};
+const _isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+window.filtroHist=(f)=>{ LS.set('filtroHist',f);
+  if(f==='periodo' && !$('#hist-de').value){ const h=new Date(); $('#hist-ate').value=_isoLocal(h); $('#hist-de').value=_isoLocal(new Date(h.getFullYear(),h.getMonth(),1)); }
+  renderHist(); };
+$('#hist-de').onchange=()=>renderHist(); $('#hist-ate').onchange=()=>renderHist();
+function renderHist(){
+  if(!histAtual) return; const el=$('#lista-hist'); const peds=histAtual.peds;
+  const f=LS.get('filtroHist','todos'); document.querySelectorAll('#filtro-hist button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));
+  $('#periodo-hist').classList.toggle('hidden',f!=='periodo');
+  if(!peds.length){ $('#resumo-hist').textContent=''; el.innerHTML='<div class="emptystate"><div class="big">🧾</div>Sem compras registradas.</div>'; return; }
+  const hoje=_isoLocal(new Date()); const de=$('#hist-de').value, ate=$('#hist-ate').value;
+  const lista=peds.filter(p=>{ const d=String(p.data||'').slice(0,10);
+    if(f==='hoje') return d===hoje; if(f==='mes') return d.slice(0,7)===hoje.slice(0,7);
+    if(f==='periodo') return (!de||d>=de)&&(!ate||d<=ate); return true; });
+  const nomes={hoje:'hoje',mes:'este mês',periodo:'no período',todos:'no total'};
+  const validas=lista.filter(p=>p.status!=='C');
+  $('#resumo-hist').textContent=lista.length?`${lista.length} pedido${lista.length>1?'s':''} ${nomes[f]} · ${brl(validas.reduce((a,p)=>a+(Number(p.total)||0),0))}`:'';
+  if(!lista.length){ el.innerHTML=`<div class="emptystate"><div class="big">📅</div>Nenhuma compra ${nomes[f]}.</div>`; return; }
+  const st={A:['Em aberto','aguard'],F:['Faturado','ok'],C:['Cancelado','erro']};
+  el.innerHTML=lista.map(p=>{
+    const s2=st[p.status]; const pecas=(p.itens||[]).reduce((a,i)=>a+(Number(i.qtde)||0),0);
+    return `<div class="card"><div class="row" style="align-items:center;justify-content:space-between"><div class="main"><span class="hist-num">Pedido ${p.codped}</span><div class="muted" style="margin-top:6px">${fmtData(String(p.data).slice(0,10))} · ${fmtQtd(pecas)} peças</div></div><div style="text-align:right"><div style="font-weight:800;font-size:17px${p.status==='C'?';text-decoration:line-through;opacity:.6':''}">${brl(p.total)}</div>${s2?`<span class="pill ${s2[1]}" style="margin-top:4px">${s2[0]}</span>`:''}</div></div><button class="btn sec sm" style="margin-top:10px" onclick="pdfHistorico(${p.codped})">📄 Ver PDF</button></div>`;
+  }).join('');
+}
+window.pdfHistorico=async(codped)=>{
+  const h=histAtual&&histAtual.peds.find(x=>x.codped===codped); if(!h) return;
+  const itens=(h.itens||[]).map(i=>({...i, grade:i.grade||[]}));
+  const sub=itens.reduce((a,i)=>a+(Number(i.total)||0),0); const tot=Number(h.total)||0;
+  const fp=DADOS.formas.find(x=>x.id===h.forma_pgto_id);
+  const p={ cliente_id:h.cliente_id, codped_hatus:h.codped, criado_no_app:String(h.data).slice(0,10)+'T00:00:00', sem_hora:true,
+    forma_nome:fp?fp.nome:'', itens, subtotal:sub, desconto:sub-tot>0.005?sub-tot:0, total:tot, observacao:h.observacao||'' };
+  toast('Gerando o PDF...');
+  try{ const doc=await gerarPdfPedido(p); verPdf(doc.output('blob'),nomeArquivoPdf(p)); }
+  catch(e){ toast('Não foi possível gerar o PDF: '+(e.message||e),3500); }
+};
+
+// ---------- NOVO PEDIDO ----------
+window.novoPedido = (cliId)=>{
+  fecharSheet();
+  const c=DADOS.clientes.find(x=>x.id===cliId);
+  if(carrinho.cliente && carrinho.cliente!==cliId && carrinho.itens.length){
+    if(!confirm('Você tem um pedido em andamento para outro cliente. Começar um novo apaga o atual?')) return;
+    carrinho={cliente:null,itens:[]};
+  }
+  carrinho.cliente=cliId; salvarCarrinho();
+  $('#ped-cliente').textContent=c.nome;
+  mostrarTab('pedido'); $('#titulo').textContent=carrinho.altera?('Alterar pedido'+(carrinho.alteraCod?' #'+carrinho.alteraCod:'')):'Novo pedido'; showBack(()=>mostrarTab('clientes',true));
+  $('#busca-prod').value=''; renderProdutos();
+  window.scrollTo(0,0); $('#busca-prod').focus();
+};
+function renderProdutos(){
+  const q=($('#busca-prod').value||'').toLowerCase();
+  const qn=q.replace(/^0+/,'');
+  const lista=DADOS.produtos.filter(p=> !q || (p.descricao||'').toLowerCase().includes(q) || (p.referencia||'').toLowerCase().includes(q) || String(p.id).includes(qn||q));
+  if(qn) lista.sort((a,b)=>(String(b.id)===qn)-(String(a.id)===qn));
+  const el=$('#lista-produtos');
+  el.innerHTML = lista.slice(0,300).map(p=>{
+    const n=qtdNoCarrinho(p.id);
+    return `<div class="listitem" onclick="abrirProduto(${p.id})"><div class="main"><div class="nome"><span style="color:var(--azul2)">${p.id}</span> - ${esc(p.descricao)}</div><div class="sub">${p.referencia?esc(p.referencia)+' · ':''}${brl(p.preco)}</div></div>${n?`<span class="pill ok">${n} un</span>`:''}<span class="chev">›</span></div>`;
+  }).join('') || '<div class="emptystate"><div class="big">📦</div>Nenhum produto.</div>';
+}
+$('#busca-prod').oninput = renderProdutos;
+$('#busca-prod').setAttribute('enterkeyhint','go');
+$('#busca-prod').onkeydown = (e)=>{
+  if(e.key!=='Enter') return; e.preventDefault();
+  const q=($('#busca-prod').value||'').trim().toLowerCase(); if(!q) return;
+  const qn=q.replace(/^0+/,'');
+  const exato=DADOS.produtos.find(p=>String(p.id)===qn);
+  const lista=DADOS.produtos.filter(p=>(p.descricao||'').toLowerCase().includes(q)||String(p.id).includes(qn||q));
+  const alvo=exato||(lista.length===1?lista[0]:null);
+  if(alvo) abrirProduto(alvo.id);
+};
+
+window.voltarBusca=()=>{ fecharSheet(); const b=$('#busca-prod'); b.focus(); b.select(); };
+window.abrirProduto = (prodId, editIdx)=>{
+  const p=DADOS.produtos.find(x=>x.id===prodId); if(!p) return;
+  const ed=(editIdx!=null)?carrinho.itens[editIdx]:null;
+  const g=DADOS.grupos[p.grupo_id]; const tamanhos=ed&&ed.tamanhos&&ed.tamanhos.length?ed.tamanhos:((g&&g.tamanhos&&g.tamanhos.length)?g.tamanhos:['Único']);
+  sheet(`
+    <div class="row" style="margin-bottom:6px"><button class="btn sec sm" onclick="${ed?'abrirCarrinho()':'voltarBusca()'}">‹ Voltar</button><h3 style="margin:0;flex:1;min-width:0">${p.id} - ${esc(p.descricao)}</h3></div>
+    <div class="muted" style="margin-bottom:10px">${brl(p.preco)} por un</div>
+    <label>Quantidades por tamanho</label>
+    <div class="grade grade-box" style="grid-template-columns:repeat(${tamanhos.length},minmax(0,1fr))">${tamanhos.map((t,i)=>`<div class="gcel"><span class="gnum">${GRADE_NUM[i]||''}</span><label>${esc(t)}</label><input type="number" inputmode="numeric" min="0" data-g="${i}" placeholder="0" enterkeyhint="next" value="${ed&&ed.grade[i]?ed.grade[i]:''}"></div>`).join('')}</div>
+    <div class="field" style="margin-top:14px"><label>Observação</label>
+      <input id="cor-livre" placeholder="" autocomplete="off" autocapitalize="characters" enterkeyhint="done" style="text-transform:uppercase" value="${ed?esc(ed.cor||''):''}">
+    </div>
+    <div class="field" style="margin-top:14px"><label>Preço unitário</label><input id="pv-unit" type="number" inputmode="decimal" step="0.01" value="${Number(ed?ed.vrunit:p.preco).toFixed(2)}"></div>
+    <div class="row" style="margin:6px 0 2px"><div class="main muted">Total do item</div><div class="big-num" id="pv-total">R$ 0,00</div></div>
+    <button class="btn" id="pv-add" style="margin-top:12px">${ed?'Salvar alteração do item':'Adicionar ao pedido'}</button>
+  `);
+  const calc=()=>{ let q=0; document.querySelectorAll('.grade input').forEach(i=>{ q+=Number(i.value)||0; i.classList.toggle('tem',(Number(i.value)||0)>0); }); const u=Number($('#pv-unit').value)||0; $('#pv-total').textContent=brl(q*u); return {q,u}; };
+  document.querySelectorAll('.grade input, #pv-unit').forEach(i=>i.oninput=calc);
+  const gin=[...document.querySelectorAll('.grade input')];
+  gin.forEach((inp,k)=>inp.onkeydown=(e)=>{ if(e.key!=='Enter') return; e.preventDefault(); if(k<gin.length-1) gin[k+1].focus(); else $('#cor-livre').focus(); });
+  $('#cor-livre').onkeydown=(e)=>{ if(e.key!=='Enter') return; e.preventDefault(); $('#pv-add').click(); };
+  calc(); if(gin[0]) gin[0].focus();
+  $('#pv-add').onclick=()=>{
+    const {q,u}=calc(); if(q<=0){ toast('Informe a quantidade.'); return; }
+    const cor=($('#cor-livre').value||'').trim().toUpperCase();
+    const grade=tamanhos.map((t,i)=>Number(document.querySelectorAll('.grade input')[i].value)||0);
+    if(ed){ carrinho.itens[editIdx]={ produto_id:p.id, descricao:p.descricao, cor, tamanhos, grade, qtde:q, vrunit:u, total:+(q*u).toFixed(2) };
+      salvarCarrinho(); renderProdutos(); atualizaCarrinhoBar(); abrirCarrinho(); toast('Item alterado.'); return; }
+    carrinho.itens.push({ produto_id:p.id, descricao:p.descricao, cor, tamanhos, grade, qtde:q, vrunit:u, total:+(q*u).toFixed(2) });
+    carrinho.itens[carrinho.itens.length-1].tamanhos=tamanhos;
+    salvarCarrinho(); fecharSheet(); $('#busca-prod').value=''; renderProdutos(); atualizaCarrinhoBar();
+    toast(p.descricao+' adicionado.'); $('#busca-prod').focus();
+  };
+};
+
+// ---------- CARRINHO ----------
+function qtdNoCarrinho(prodId){ return carrinho.itens.filter(i=>i.produto_id===prodId).reduce((s,i)=>s+i.qtde,0); }
+function totalCarrinho(){ return carrinho.itens.reduce((s,i)=>s+i.total,0); }
+function salvarCarrinho(){ LS.set('carrinho',carrinho); }
+function atualizaCarrinhoBar(){
+  const n=carrinho.itens.length, emPedido = !$('#tab-pedido').classList.contains('hidden');
+  $('#total-bar').classList.toggle('hidden', !(n>0 && emPedido));
+  $('#tb-vlr').textContent=brl(totalCarrinho()); $('#tb-qtd').textContent=carrinho.itens.reduce((s,i)=>s+i.qtde,0);
+}
+$('#btn-ver-carrinho').onclick=abrirCarrinho;
+function abrirCarrinho(){
+  if(!carrinho.itens.length){ toast('Pedido vazio.'); return; }
+  const c=DADOS.clientes.find(x=>x.id===carrinho.cliente);
+  const its=carrinho.itens.map((i,idx)=>{
+    const g=i.tamanhos.map((t,k)=>i.grade[k]?`${t}:${fmtQtd(i.grade[k])}`:'').filter(Boolean).join('  ');
+    return `<div class="itemcart"><div class="top"><div class="d">${i.produto_id} - ${esc(i.descricao)}</div><div>${brl(i.total)}</div></div>
+      <div class="muted" style="margin-top:3px">${i.cor?esc(i.cor)+' · ':''}${fmtQtd(i.qtde)} un × ${brl(i.vrunit)}</div>
+      <div class="muted" style="margin-top:3px">${g}</div>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn sec sm" onclick="alterarItem(${idx})">✏️ Alterar item</button><button class="btn sec sm" onclick="removerItem(${idx})">Remover</button></div></div>`;
+  }).join('');
+  const fp=DADOS.formas.map(f=>`<option value="${f.id}">${esc(f.nome)}</option>`).join('');
+  const hoje=new Date(); const d30=new Date(hoje.getTime()+30*864e5).toISOString().slice(0,10);
+  sheet(`${carrinho.altera?`<div style="background:#fff3e0;color:#e65100;border-radius:10px;padding:9px 12px;margin-bottom:10px;font-weight:700;font-size:14px">✏️ Alterando o pedido${carrinho.alteraCod?' #'+carrinho.alteraCod:''}. Ao enviar, o pedido no Hatus será atualizado.</div>`:''}<div class="cli-destaque"><div class="rot">Cliente</div><div class="nm">${esc(c?c.nome:'')}</div>${c&&c.nome_fantasia?`<div style="font-size:13px;opacity:.8;margin-top:2px">${esc(c.nome_fantasia)}${c.cidade?' · '+esc(c.cidade):''}</div>`:(c&&c.cidade?`<div style="font-size:13px;opacity:.8;margin-top:2px">${esc(c.cidade)}${c.uf?' · '+esc(c.uf):''}</div>`:'')}</div>${its}
+    <button class="btn sec" style="margin:4px 0 14px" onclick="voltarProdutos()">+ Adicionar mais produtos</button>
+    <div class="field" style="margin-top:6px"><label>Forma de pagamento</label><select id="ped-fp">${fp}</select></div>
+    <input id="ped-entrega" type="hidden" value="${d30}">
+    <div class="field"><label>Observação (opcional)</label><textarea id="ped-obs" rows="2" placeholder="ex.: separar por cor"></textarea></div>
+    <div class="row" style="gap:10px">
+      <div class="field" style="flex:1"><label>Desconto (%)</label><input id="ped-desc-pct" type="number" inputmode="decimal" min="0" max="100" step="0.01" placeholder="0"></div>
+      <div class="field" style="flex:1"><label>Desconto (R$)</label><input id="ped-desc-vlr" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
+    </div>
+    <div class="row" style="justify-content:space-between;margin:2px 0"><div class="main muted">Subtotal</div><div>${brl(totalCarrinho())}</div></div>
+    <div class="row" style="justify-content:space-between;margin:2px 0"><div class="main muted">Desconto</div><div id="ped-desc-mostra">${brl(0)}</div></div>
+    <div class="row" style="justify-content:space-between;margin:4px 0 12px"><div class="main"><b>Total</b></div><div class="big-num" id="ped-total">${brl(totalCarrinho())}</div></div>
+    <button class="btn sec" id="ped-verpdf" style="margin-bottom:9px">👁 Ver PDF antes de enviar</button>
+    <div class="row" style="gap:9px"><button class="btn" id="ped-cancelar" style="flex:1;background:#fff;color:var(--erro);border:2px solid var(--erro)">Cancelar</button><button class="btn rosa" id="ped-enviar" style="flex:2">${carrinho.altera?'Enviar alteração':'Enviar pedido'}</button></div>`,true);
+  if(carrinho.prefill){ const pf=carrinho.prefill;
+    if(pf.fp) $('#ped-fp').value=String(pf.fp);
+    if(pf.entrega) $('#ped-entrega').value=pf.entrega;
+    if(pf.obs) $('#ped-obs').value=pf.obs;
+    if(pf.descPct) $('#ped-desc-pct').value=pf.descPct; else if(pf.descVlr) $('#ped-desc-vlr').value=pf.descVlr;
+    else if(pf.desconto>0){ const sub=totalCarrinho(); const pc=Number(pf.desconto_pct)||0;
+      if(pc>0 && Math.abs(pc-Math.round(pc*100)/100)<1e-9 && Math.abs(+(sub*pc/100).toFixed(2)-pf.desconto)<0.005) $('#ped-desc-pct').value=String(pc); else $('#ped-desc-vlr').value=String(pf.desconto); }
+  }
+  let confirmaCancelar=null;
+  $('#ped-cancelar').onclick=()=>{
+    const b=$('#ped-cancelar');
+    if(!confirmaCancelar){ b.textContent='Toque de novo p/ cancelar'; b.style.background='var(--erro)'; b.style.color='#fff';
+      confirmaCancelar=setTimeout(()=>{ confirmaCancelar=null; const x=$('#ped-cancelar'); if(x){ x.textContent='Cancelar'; x.style.background='#fff'; x.style.color='var(--erro)'; } },3500); return; }
+    clearTimeout(confirmaCancelar); cancelarPedido();
+  };
+  $('#ped-verpdf').onclick=async()=>{
+    const b=$('#ped-verpdf'); b.disabled=true; b.textContent='Gerando PDF...';
+    try{ const pr=montarPedido(); const doc=await gerarPdfPedido(pr); verPdf(doc.output('blob'),'Previa_'+nomeArquivoPdf(pr)); }
+    catch(e){ toast('Não foi possível gerar o PDF: '+(e.message||e),3500); }
+    b.disabled=false; b.textContent='👁 Ver PDF antes de enviar';
+  };
+  setTimeout(()=>{ try{ atualizaDesc(); }catch(e){} },0);
+  const atualizaDesc=()=>{ const d=calcDesconto(); $('#ped-desc-mostra').textContent=(d.valor?'− ':'')+brl(d.valor)+(d.valor?' ('+d.pct.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%)':''); $('#ped-total').textContent=brl(d.liquido); };
+  $('#ped-desc-pct').oninput=()=>{ if($('#ped-desc-pct').value) $('#ped-desc-vlr').value=''; atualizaDesc(); };
+  $('#ped-desc-vlr').oninput=()=>{ if($('#ped-desc-vlr').value) $('#ped-desc-pct').value=''; atualizaDesc(); };
+  $('#ped-enviar').onclick=enviarPedido;
+}
+// guarda o que já foi preenchido no fechamento antes de sair da tela
+function guardarCampos(){
+  if(!$('#ped-fp')) return;
+  carrinho.prefill={ fp:Number($('#ped-fp').value)||null, entrega:$('#ped-entrega').value, obs:$('#ped-obs').value, descPct:$('#ped-desc-pct').value, descVlr:$('#ped-desc-vlr').value };
+  salvarCarrinho();
+}
+window.alterarItem=(idx)=>{ guardarCampos(); const it=carrinho.itens[idx]; if(it) abrirProduto(it.produto_id, idx); };
+window.removerItem=(idx)=>{ guardarCampos(); carrinho.itens.splice(idx,1); salvarCarrinho(); fecharSheet(); if(carrinho.itens.length) abrirCarrinho(); renderProdutos(); atualizaCarrinhoBar(); };
+window.cancelarPedido=()=>{
+  const eraAlt=!!carrinho.altera;
+  carrinho={cliente:null,itens:[]}; salvarCarrinho(); fecharSheet(); atualizaCarrinhoBar();
+  if(eraAlt){ mostrarTab('enviados'); toast('Alteração cancelada. O pedido original continua valendo.',3500); }
+  else { mostrarTab('clientes',true); toast('Pedido cancelado.'); }
+};
+// reabre um pedido enviado para alterar
+window.alterarPedido=(pid)=>{
+  const p=LS.get('fila',[]).find(x=>x.id===pid); if(!p) return;
+  if(carrinho.itens.length && carrinho.altera!==pid){
+    if(!confirm('Você tem um pedido em andamento. Abrir a alteração apaga o pedido em andamento?')) return;
+  }
+  const tams=(id)=>{ const pr=DADOS.produtos.find(x=>x.id===id); const g=pr&&DADOS.grupos[pr.grupo_id]; return (g&&g.tamanhos&&g.tamanhos.length)?g.tamanhos:['Único']; };
+  carrinho={ cliente:p.cliente_id, altera:p.id, alteraCod:p.codped_hatus||null,
+    prefill:{ fp:p.forma_pgto_id, entrega:p.data_entrega, obs:p.observacao||'', desconto:p.desconto||0, desconto_pct:p.desconto_pct||0 },
+    itens:p.itens.map(i=>({ produto_id:i.produto_id, descricao:i.descricao, cor:i.cor||'', tamanhos:(i.tamanhos&&i.tamanhos.length)?i.tamanhos:tams(i.produto_id), grade:i.grade.slice(), qtde:i.qtde, vrunit:i.vrunit, total:i.total })) };
+  salvarCarrinho(); novoPedido(p.cliente_id); abrirCarrinho();
+};
+window.voltarProdutos=()=>{ guardarCampos(); fecharSheet(); if($('#tab-pedido').classList.contains('hidden') && carrinho.cliente) novoPedido(carrinho.cliente); else { $('#busca-prod').value=''; renderProdutos(); $('#busca-prod').focus(); } };
+
+// desconto no total do pedido: em % ou em R$ (um ou outro)
+function calcDesconto(){
+  const sub=+totalCarrinho().toFixed(2);
+  const pctIn=Number(($('#ped-desc-pct')||{}).value)||0, vlrIn=Number(($('#ped-desc-vlr')||{}).value)||0;
+  let valor=0, pct=0;
+  if(pctIn>0){ pct=Math.min(pctIn,100); valor=+(sub*pct/100).toFixed(2); }
+  else if(vlrIn>0){ valor=+Math.min(vlrIn,sub).toFixed(2); pct=sub?+(valor/sub*100).toFixed(4):0; }
+  return { subtotal:sub, valor, pct, liquido:+(sub-valor).toFixed(2), porPct:pctIn>0 };
+}
+
+// monta o pedido com o que está na tela (usado para enviar e para a prévia do PDF)
+function montarPedido(){
+  const fp=Number($('#ped-fp').value), entrega=$('#ped-entrega').value, obs=$('#ped-obs').value.trim();
+  const desc=calcDesconto();
+  const pedido={ id:uuid(), vendedor_id:DADOS.vendedor?DADOS.vendedor.id:null, cliente_id:carrinho.cliente,
+    forma_pgto_id:fp, data_entrega:entrega||null, observacao:obs||null, total:desc.liquido, subtotal:desc.subtotal, desconto:desc.valor, desconto_pct:desc.pct,
+    criado_no_app:new Date().toISOString(), altera_id:carrinho.altera||null, codped_hatus:carrinho.alteraCod||null,
+    itens:carrinho.itens.map((i,k)=>({ seq:k+1, produto_id:i.produto_id, descricao:i.descricao, cor:i.cor||'', grade:i.grade, qtde:i.qtde, vrunit:i.vrunit, total:i.total })) };
+  const fpObj=DADOS.formas.find(f=>f.id===fp); pedido.forma_nome=fpObj?fpObj.nome:'';
+  pedido.itens.forEach((it,k)=>it.tamanhos=carrinho.itens[k].tamanhos||[]);
+  return pedido;
+}
+
+async function enviarPedido(){
+  const fp=Number($('#ped-fp').value), entrega=$('#ped-entrega').value, obs=$('#ped-obs').value.trim();
+  if(!fp){ toast('Escolha a forma de pagamento.'); return; }
+  const desc=calcDesconto();
+  if(desc.valor>0 && desc.liquido<=0){ toast('O desconto não pode ser igual ou maior que o total.'); return; }
+  if(!DADOS.vendedor){ toast('Seu login não está ligado a um vendedor. Fale com o escritório.'); return; }
+  const pedido=montarPedido();
+  const fila=LS.get('fila',[]); fila.push(pedido); LS.set('fila',fila);
+  carrinho={cliente:null,itens:[]}; salvarCarrinho();
+  fecharSheet(); atualizaFilaPill();
+  mostrarTab('enviados'); $('#titulo').textContent='Enviados'; hideBack();
+  renderEnviados();
+  toast(online?'Enviando pedido...':'Pedido salvo. Será enviado quando houver internet.');
+  if(online) syncFila();
+  setTimeout(()=>oferecerWhats(pedido.id,true),400);
+}
+
+// ---------- PDF DO PEDIDO (modelo da impressão do Hatus) ----------
+const EMPRESA = { nome:'MOLIMAR', endereco:'AV BRASIL, 210 - RIBEIRAO DOS INDIOS - SP', tel:'TEL: (18) 3261-6165' };
+const GRADE_NUM = ['2','4','6','8','10','12','14','','',''];
+const GRADE_TAM = ['PP','P','M','G','GG','EX','50','52','U',''];
+let _jspdf=null;
+function carregarJsPDF(){
+  if(window.jspdf) return Promise.resolve(window.jspdf);
+  if(_jspdf) return _jspdf;
+  _jspdf=new Promise((ok,erro)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'; s.onload=()=>ok(window.jspdf); s.onerror=()=>{_jspdf=null;erro(new Error('sem internet para gerar o PDF'));}; document.head.appendChild(s); });
+  return _jspdf;
+}
+function num2(n){ return (Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+async function gerarPdfPedido(p){
+  const { jsPDF } = await carregarJsPDF();
+  const c=DADOS.clientes.find(x=>x.id===p.cliente_id)||{};
+  const vend=(DADOS.vendedor&&DADOS.vendedor.nome)||'';
+  const doc=new jsPDF({unit:'mm',format:'a4'});
+  const L=8, R=202, T=8, B=289;
+  const ln=(x1,y1,x2,y2)=>doc.line(x1,y1,x2,y2);
+  const tx=(t,x,y,o)=>doc.text(String(t==null?'':t),x,y,o||{});
+  const f=(st,sz)=>{ doc.setFont('times',st); doc.setFontSize(sz); };
+  doc.setLineWidth(0.25); doc.setDrawColor(0); doc.setTextColor(0);
+  doc.rect(L,T,R-L,B-T);
+
+  // cabeçalho
+  const H1=T+21, xPed=120, xData=150;
+  ln(L,H1,R,H1); ln(xPed,T,xPed,H1); ln(xData,T,xData,H1);
+  f('bold',22); tx(EMPRESA.nome,(L+xPed)/2,T+8,{align:'center'});
+  f('normal',9.5); tx(EMPRESA.endereco,(L+xPed)/2,T+13,{align:'center'});
+  f('bold',9.5); tx(EMPRESA.tel,(L+xPed)/2,T+17.5,{align:'center'});
+  f('bold',13); tx('PEDIDO',(xPed+xData)/2,T+6.5,{align:'center'});
+  f('bold',13); tx(p.codped_hatus||'',(xPed+xData)/2,T+15,{align:'center'});
+  const dt=new Date(p.criado_no_app||Date.now());
+  f('bold',9.5); tx('DATA',R-4,T+5,{align:'right'});
+  f('normal',9.5); tx(dt.toLocaleDateString('pt-BR'),R-4,T+11,{align:'right'}); if(!p.sem_hora) tx(dt.toLocaleTimeString('pt-BR'),R-4,T+16.5,{align:'right'});
+
+  // cliente
+  const H2=H1+16, xFp=150;
+  ln(L,H2,R,H2); ln(xFp,H1,xFp,H2);
+  const lab=(l,v,x,y,szv)=>{ f('bold',9); tx(l,x,y); const w=doc.getTextWidth(l); f('normal',szv||9); tx(v||'',x+w+1,y); };
+  lab('CLIENTE:',c.nome||'',L+1.5,H1+4.5,10);
+  lab('ENDEREÇO:',c.endereco||'',L+1.5,H1+8.5,8.5);
+  lab('BAIRRO:',c.bairro||'',95,H1+8.5,8.5);
+  lab('CID/UF:',c.cidade||'',L+1.5,H1+12.5,8.5);
+  f('normal',8.5); tx(c.uf||'',63,H1+12.5);
+  lab('CEP:',c.cep||'',78,H1+12.5,8.5);
+  lab('TEL:',c.telefone||'',105,H1+12.5,8.5);
+  lab('F. PGTO:',p.forma_nome||'',xFp+1.5,H1+4.5,8.5);
+  lab('VENDEDOR:',vend,xFp+1.5,H1+12.5,9.5);
+
+  // cabeçalho dos itens
+  const xProd=L, xDesc=L+14, xG=98, wG=6.4, xQtd=xG+wG*10, xUnit=xQtd+9, xTot=xUnit+16.5;
+  const H3=H2+8.5;
+  ln(L,H3,R,H3);
+  ln(xDesc,H2,xDesc,H3); ln(xG,H2,xG,H3);
+  for(let k=0;k<=10;k++) ln(xG+wG*k,H2+(k>=7?4:0)+(k===10?0:0),xG+wG*k,H3);
+  ln(xG,H2+4.2,xG+wG*7,H2+4.2);
+  ln(xQtd,H2+4.2,xQtd,H3); ln(xUnit,H2+4.2,xUnit,H3); ln(xTot,H2+4.2,xTot,H3);
+  f('bold',8.5); tx('Produto',xProd+1.5,H2+4); tx('Descrição',xDesc+3,H2+5);
+  f('bolditalic',8.5); GRADE_NUM.forEach((t,k)=>t&&tx(t,xG+wG*k+wG/2,H2+3.3,{align:'center'}));
+  f('bold',8.5); GRADE_TAM.forEach((t,k)=>t&&tx(t,xG+wG*k+wG/2,H3-1.3,{align:'center'}));
+  tx('Qtd',xQtd+wG*0+4.5,H3-1.3,{align:'center'}); tx('Vr. Unit',xUnit+8.2,H3-1.3,{align:'center'}); tx('Vr. Total',(xTot+R)/2,H3-1.3,{align:'center'});
+
+  // itens
+  let y=H3; const hI=7;
+  p.itens.forEach(i=>{
+    if(y+hI>B-40){ doc.addPage(); doc.rect(L,T,R-L,B-T); y=T; }
+    const y2=y+hI;
+    [xDesc,xG].forEach(x=>ln(x,y,x,y2));
+    for(let k=1;k<=10;k++) ln(xG+wG*k,y,xG+wG*k,y2);
+    ln(xUnit,y,xUnit,y2); ln(xTot,y,xTot,y2); ln(L,y2,R,y2);
+    f('normal',9); tx(i.produto_id,(xProd+xDesc)/2,y+4.5,{align:'center'});
+    f('normal',7.5); tx(String(i.descricao||'').toUpperCase().slice(0,45),xDesc+2,y+3);
+    if(i.cor){ f('bolditalic',6.8); tx(String(i.cor).toUpperCase().slice(0,50),xDesc+2,y+6); }
+    f('normal',8.5); (i.grade||[]).forEach((q,k)=>{ if(q&&k<10) tx(fmtQtd(q),xG+wG*k+wG/2,y+4.5,{align:'center'}); });
+    f('bold',8.5); tx(fmtQtd(i.qtde),xQtd+4.5,y+4.5,{align:'center'});
+    f('normal',9); tx(num2(i.vrunit),xTot-1.5,y+4.5,{align:'right'}); tx(num2(i.total),R-1.5,y+4.5,{align:'right'});
+    y=y2;
+  });
+
+  // totais e observação
+  const xTl=xUnit-12, yT=y;
+  const sub=p.subtotal!=null?p.subtotal:p.itens.reduce((a,i)=>a+(Number(i.total)||0),0);
+  const linhasT=[['Total Produtos','R$ '+num2(sub)],['Total Descontos',p.desconto?'R$ '+num2(p.desconto):''],['Total Geral','R$ '+num2(p.total)]];
+  linhasT.forEach((r,k)=>{ const yy=yT+4.5*(k+1); f('bold',9); tx(r[0],xTot-1.5,yy-1,{align:'right'}); f('bold',8.5); tx(r[1],R-1.5,yy-1,{align:'right'}); ln(xTl,yy,R,yy); });
+  ln(xTl,yT,xTl,yT+13.5); ln(xTot,yT,xTot,yT+13.5);
+  f('bold',9.5); const obs=doc.splitTextToSize('Observações: '+(p.observacao||''),xTl-L-4); tx(obs.slice(0,3),L+1.5,yT+5);
+  ln(L,yT+15,R,yT+15);
+
+  // assinaturas
+  const yA=yT+35;
+  const lab2=(l,v,x,yy)=>{ f('bold',7.5); tx(l,x,yy); const w=doc.getTextWidth(l+' '); f('normal',7.5); tx(v,x+w,yy); };
+  ln(30,yA,84,yA); ln(108,yA,163,yA);
+  lab2('RESP:',vend,32,yA+4.5); lab2('CLIENTE:',String(c.nome||'').slice(0,40),110,yA+4.5);
+  { const W=doc.internal.pageSize.getWidth(), Hh=doc.internal.pageSize.getHeight(); doc.setTextColor(214,40,40); doc.setFont('helvetica','bold'); doc.setFontSize(64); doc.text('TREINO',W/2,Hh/2,{align:'center',angle:30}); doc.setFontSize(11); doc.text('PEDIDO DE TREINO - SEM VALOR',W/2,Hh-8,{align:'center'}); doc.setTextColor(0,0,0); }
+  return doc;
+}
+function nomeArquivoPdf(p){
+  const c=DADOS.clientes.find(x=>x.id===p.cliente_id)||{};
+  const base=('Pedido '+(p.codped_hatus||'')+' '+(c.nome||'')).normalize('NFD').replace(/[^A-Za-z0-9 _-]/g,'').replace(/\s+/g,' ').trim();
+  return base.replace(/ /g,'_')+'.pdf';
+}
+
+// visualizador de PDF dentro do app (funciona igual no Android e no iPhone)
+let _pdfjs=null;
+function carregarPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(_pdfjs) return _pdfjs;
+  _pdfjs=new Promise((ok,erro)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+    s.onload=()=>{ window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'; ok(window.pdfjsLib); };
+    s.onerror=()=>{_pdfjs=null;erro(new Error('sem internet para abrir o PDF'));}; document.head.appendChild(s); });
+  return _pdfjs;
+}
+window.verPdf=async(blob,nome)=>{
+  const ov=document.createElement('div'); ov.id='pdf-viewer';
+  ov.style.cssText='position:fixed;inset:0;z-index:200;background:#525659;display:flex;flex-direction:column';
+  ov.innerHTML=`<div style="display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;background:var(--azul,#1f2d5c);color:#fff">
+      <button class="btn sec sm" id="pv-fechar" style="width:auto">✕ Fechar</button>
+      <div style="flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(nome||'Pedido.pdf')}</div>
+      <button class="btn sec sm" id="pv-menos" style="width:auto">−</button><button class="btn sec sm" id="pv-mais" style="width:auto">+</button></div>
+    <div id="pv-corpo" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px"><div style="color:#fff;text-align:center;margin-top:40px">Abrindo PDF...</div></div>`;
+  document.body.appendChild(ov);
+  $('#pv-fechar').onclick=()=>ov.remove();
+  let zoom=1, paginas=[];
+  const desenhar=()=>paginas.forEach(c=>{ c.style.width=(100*zoom)+'%'; });
+  $('#pv-mais').onclick=()=>{ zoom=Math.min(3,zoom+0.5); desenhar(); };
+  $('#pv-menos').onclick=()=>{ zoom=Math.max(1,zoom-0.5); desenhar(); };
+  try{
+    const lib=await carregarPdfJs();
+    const pdf=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
+    const corpo=$('#pv-corpo'); if(!corpo) return; corpo.innerHTML='';
+    for(let n=1;n<=pdf.numPages;n++){
+      const pg=await pdf.getPage(n); const vp=pg.getViewport({scale:3});
+      const cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
+      cv.style.cssText='display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)';
+      await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+      corpo.appendChild(cv); paginas.push(cv);
+    }
+  }catch(e){ const corpo=$('#pv-corpo'); if(corpo) corpo.innerHTML='<div style="color:#fff;text-align:center;margin-top:40px">Não foi possível abrir o PDF: '+esc(e.message||String(e))+'</div>'; }
+};
+
+window.oferecerWhats=(pid,depoisDeEnviar)=>{
+  const p=LS.get('fila',[]).find(x=>x.id===pid); if(!p) return;
+  const c=DADOS.clientes.find(x=>x.id===p.cliente_id);
+  sheet(`<h3>${depoisDeEnviar?'Pedido enviado ✓':'PDF do pedido'}</h3>
+    <div class="muted" style="margin-bottom:14px">Mandar o PDF do pedido para ${esc(c?c.nome:'o cliente')}. Ao tocar no botão, escolha o WhatsApp e depois o contato do cliente.${p.codped_hatus?'':'<br><br>O número do pedido aparece no PDF depois que ele entrar no Hatus. Para mandar com o número, envie de novo pela aba Enviados.'}</div>
+    <button class="btn" id="wa-ir" style="background:#25d366" disabled>Preparando PDF...</button>
+    <button class="btn sec" id="pdf-ver" style="margin-top:9px" disabled>👁 Ver PDF</button>
+    <button class="btn sec" style="margin-top:9px" onclick="fecharSheet()">${depoisDeEnviar?'Agora não':'Fechar'}</button>`);
+  let pronto=null;
+  gerarPdfPedido(p).then(doc=>{
+    const blob=doc.output('blob'); const nome=nomeArquivoPdf(p);
+    pronto={blob,nome,file:new File([blob],nome,{type:'application/pdf'})};
+    const b=$('#wa-ir'); if(b){ b.disabled=false; b.textContent='Enviar PDF pelo WhatsApp'; }
+    const bv=$('#pdf-ver'); if(bv){ bv.disabled=false; bv.onclick=()=>verPdf(pronto.blob,pronto.nome); }
+  }).catch(e=>{ const b=$('#wa-ir'); if(b) b.textContent='Erro ao gerar o PDF'; toast('Não foi possível gerar o PDF: '+(e.message||e),3500); });
+  $('#wa-ir').onclick=()=>{
+    if(!pronto) return;
+    if(navigator.canShare && navigator.canShare({files:[pronto.file]})){
+      navigator.share({files:[pronto.file], title:pronto.nome}).then(()=>fecharSheet()).catch(e=>{ if(e&&e.name!=='AbortError') toast('Não foi possível compartilhar: '+(e.message||e),3500); });
+    }else{
+      const a=document.createElement('a'); a.href=URL.createObjectURL(pronto.blob); a.download=pronto.nome; document.body.appendChild(a); a.click(); a.remove();
+      toast('PDF salvo. Anexe no WhatsApp do cliente.',3500); fecharSheet();
+    }
+  };
+};
+
+let sincronizando=false;
+async function syncFila(){
+  if(sincronizando||!navigator.onLine||!DADOS.vendedor) return;
+  await syncCadastros();
+  const fila=LS.get('fila',[]); if(!fila.length){ atualizaFilaPill(); atualizarCadastros().catch(()=>{}); return; }
+  sincronizando=true;
+  for(const p of fila.filter(x=>x.status!=='enviado_nuvem')){
+    p.erro=null; if(!p.vendedor_id && DADOS.vendedor) p.vendedor_id=DADOS.vendedor.id;
+    try{
+      const cn=p.cliente_id<0?(LS.get('cadastros',[]).find(k=>k.tempId===p.cliente_id)||{}).id:null;
+      if(p.cliente_id<0 && !cn) throw new Error('cadastro do cliente não encontrado neste celular');
+      const { error:e1 } = await sb.from('pedidos_app').insert({ id:p.id, vendedor_id:p.vendedor_id, cliente_id:p.cliente_id<0?null:p.cliente_id, ...(cn?{cliente_novo_id:cn}:{}), forma_pgto_id:p.forma_pgto_id, data_entrega:p.data_entrega, observacao:p.observacao, total:p.total, desconto:p.desconto||0, desconto_pct:p.desconto_pct||0, criado_no_app:p.criado_no_app, ...(p.altera_id?{altera_id:p.altera_id}:{}) });
+      if(e1 && !String(e1.message||'').match(/duplicate|already exists/i)) throw e1;
+      const linhas=p.itens.map(i=>({ pedido_id:p.id, seq:i.seq, produto_id:i.produto_id, descricao:i.descricao, cor:i.cor, grade:i.grade, qtde:i.qtde, vrunit:i.vrunit, total:i.total }));
+      const { error:e2 } = await sb.from('pedidos_app_itens').insert(linhas);
+      if(e2 && !String(e2.message||'').match(/duplicate|already exists/i)) throw e2;
+      p.status='enviado_nuvem'; p.enviado_em=new Date().toISOString();
+    }catch(e){ p.erro=e.message||String(e); console.warn('sync',e); }
+  }
+  LS.set('fila',fila); sincronizando=false; atualizaFilaPill(); renderEnviados();
+  // confirma status real (importado no Hatus)
+  atualizarStatus();
+}
+async function atualizarStatus(){
+  if(!navigator.onLine) return;
+  try{ await atualizarCadastros(); }catch(e){ console.warn('cad',e); }
+  const fila=LS.get('fila',[]); const ids=fila.map(p=>p.id); if(!ids.length) return;
+  const { data } = await sb.from('pedidos_app').select('id,status,codped_hatus,erro').in('id',ids);
+  if(!data) return; const map={}; data.forEach(r=>map[r.id]=r);
+  const consultados=new Set(fila.filter(p=>p.status==='enviado_nuvem').map(p=>p.id)); const fila2=LS.get('fila',[]); // relê: pode ter entrado pedido novo durante a consulta
+  fila2.forEach(p=>{ const r=map[p.id]; if(r){ p.nuvem_status=r.status; p.codped_hatus=r.codped_hatus||p.codped_hatus; if(r.erro)p.erro=r.erro; } });
+  // pedido que ja tinha chegado na nuvem e foi apagado pelo escritorio sai da lista
+  const filaNova=fila2.filter(p=>!(p.status==='enviado_nuvem' && consultados.has(p.id) && !map[p.id]));
+  LS.set('fila',filaNova); renderEnviados(); atualizaFilaPill();
+}
+function atualizaFilaPill(){
+  const fila=LS.get('fila',[]); const pend=fila.filter(p=>!['importado','substituido','cancelado'].includes(p.nuvem_status)).length;
+  const el=$('#fila-pill'); if(pend){ el.textContent=pend+' na fila'; el.classList.remove('hidden'); } else el.classList.add('hidden');
+}
+window.filtroEnviados=(f)=>{ LS.set('filtroEnv',f);
+  if(f==='periodo' && !$('#env-de').value){ const h=new Date(); const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); $('#env-ate').value=iso(h); $('#env-de').value=iso(new Date(h.getFullYear(),h.getMonth(),1)); }
+  renderEnviados(); };
+$('#env-de').onchange=()=>renderEnviados(); $('#env-ate').onchange=()=>renderEnviados();
+function renderEnviados(){
+  const filaTodos=LS.get('fila',[]); const el=$('#lista-enviados');
+  // esconde a versao antiga de um pedido que foi alterado (so a versao que vale aparece)
+  const validos=filaTodos.filter(p=>!(p.nuvem_status==='substituido'||p.nuvem_status==='cancelado'||filaTodos.some(x=>x.altera_id===p.id&&x.nuvem_status!=='erro')));
+  // filtro por data (data local em que o pedido foi feito)
+  const f=LS.get('filtroEnv','hoje'); document.querySelectorAll('#filtro-env button').forEach(b=>b.classList.toggle('on',b.dataset.f===f));
+  $('#periodo-env').classList.toggle('hidden',f!=='periodo');
+  const dia=d=>{ const x=new Date(d); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
+  const hoje=dia(Date.now());
+  const de=$('#env-de').value, ate=$('#env-ate').value;
+  const fila=validos.filter(p=>{ const d=dia(p.criado_no_app||Date.now());
+    if(f==='hoje') return d===hoje; if(f==='mes') return d.slice(0,7)===hoje.slice(0,7);
+    if(f==='periodo') return (!de||d>=de)&&(!ate||d<=ate); return true; }).reverse();
+  const nomes={hoje:'hoje',mes:'este mês',periodo:'no período',todos:'no total'};
+  $('#resumo-env').textContent=fila.length?`${fila.length} pedido${fila.length>1?'s':''} ${nomes[f]} · ${brl(fila.reduce((a,p)=>a+(Number(p.total)||0),0))}`:'';
+  if(!fila.length && validos.length){ el.innerHTML=`<div class="emptystate"><div class="big">📅</div>Nenhum pedido ${nomes[f]==='no total'?'':nomes[f]}.</div>`; return; }
+  if(!fila.length){ el.innerHTML='<div class="emptystate"><div class="big">📤</div>Nenhum pedido enviado ainda.</div>'; return; }
+  el.innerHTML=fila.map(p=>{
+    const c=DADOS.clientes.find(x=>x.id===p.cliente_id);
+    let pill='<span class="pill aguard">Na fila</span>';
+    const jaAlterado=p.nuvem_status==='substituido'||p.nuvem_status==='cancelado'||filaTodos.some(x=>x.altera_id===p.id&&x.nuvem_status!=='erro')||(p.altera_id&&p.nuvem_status!=='importado');
+    if(p.nuvem_status==='substituido') pill=`<span class="pill">Alterado${p.codped_hatus?' #'+p.codped_hatus:''}</span>`;
+    else if(p.nuvem_status==='cancelado') pill='<span class="pill">Substituído</span>';
+    else if(p.nuvem_status==='importado') pill=`<span class="pill ok">Treino ✓</span>`;
+    else if(p.erro) pill='<span class="pill erro">Erro</span>';
+    else if(p.status==='enviado_nuvem'||p.nuvem_status) pill='<span class="pill">Recebido</span>';
+    return `<div class="card"><div class="row" style="align-items:baseline"><div class="main"><b>${esc(c?c.nome:'Cliente')}</b><div class="muted">${p.itens.length} itens · ${fmtData((p.criado_no_app||'').slice(0,10))}</div></div><div style="text-align:right"><div style="font-weight:700">${brl(p.total)}</div>${pill}</div></div>${p.erro?`<div class="muted" style="color:var(--erro);margin-top:6px">${esc(p.erro)}</div>`:''}${p.altera_id?`<div class="muted" style="margin-top:4px">✏️ Alteração${p.codped_hatus?' do pedido #'+p.codped_hatus:''}</div>`:''}<div class="row" style="gap:8px;margin-top:9px;flex-wrap:wrap"><button class="btn sm" style="background:#25d366" onclick="oferecerWhats('${p.id}')">📄 PDF para o cliente</button>${jaAlterado?'':`<button class="btn sec sm" onclick="alterarPedido('${p.id}')">✏️ Alterar pedido</button>`}</div></div>`;
+  }).join('');
+}
+
+// ---------- NAV ----------
+function mostrarTab(t,voltandoClientes){
+  ['clientes','pedido','hist','enviados'].forEach(x=>$('#tab-'+x).classList.add('hidden'));
+  $('#tab-'+t).classList.remove('hidden');
+  document.querySelectorAll('.tabbar [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  if(t==='clientes'){ $('#titulo').textContent='Clientes'; hideBack(); renderClientes(); }
+  if(t==='enviados'){ $('#titulo').textContent='Enviados'; hideBack(); renderEnviados(); atualizarStatus(); }
+  atualizaCarrinhoBar();
+  if(voltandoClientes) window.scrollTo(0,0);
+}
+document.querySelectorAll('.tabbar [data-tab]').forEach(b=>b.onclick=()=>mostrarTab(b.dataset.tab));
+let backFn=null;
+function showBack(fn){ backFn=fn; $('#btn-back').classList.remove('hidden'); }
+function hideBack(){ backFn=null; $('#btn-back').classList.add('hidden'); }
+$('#btn-back').onclick=()=>{ if(backFn)backFn(); };
+$('#tb-sair').onclick=async()=>{ if(confirm('Sair da conta?')){ await sb.auth.signOut(); location.reload(); } };
+
+// ---------- SHEET ----------
+function sheet(html,scrollTop){ const r=$('#sheet-root'); r.innerHTML=`<div class="sheet-bg" onclick="if(event.target===this)fecharSheet()"><div class="sheet">${html}</div></div>`; if(scrollTop) r.querySelector('.sheet').scrollTop=0; }
+window.fecharSheet=()=>{ $('#sheet-root').innerHTML=''; };
+
+// ---------- UTIL ----------
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function fmtQtd(n){ n=Number(n)||0; return n%1===0?n:n.toFixed(1).replace('.',','); }
+function fmtData(d){ if(!d)return''; const[a,m,di]=String(d).split('-'); return di?`${di}/${m}/${a}`:d; }
+
+// ---------- START ----------
+// ---------- INSTALAR NA TELA INICIAL ----------
+let promptInstalar=null;
+const ehIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const jaInstalado=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+function mostrarBotaoInstalar(){ const mostrar=!jaInstalado(); document.querySelectorAll('.btn-instalar').forEach(b=>b.classList.toggle('hidden',!mostrar)); }
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); promptInstalar=e; mostrarBotaoInstalar(); });
+window.addEventListener('appinstalled',()=>{ promptInstalar=null; document.querySelectorAll('.btn-instalar').forEach(b=>b.classList.add('hidden')); toast('App instalado na tela inicial.'); });
+window.instalarApp=async()=>{
+  if(promptInstalar){ promptInstalar.prompt(); try{ await promptInstalar.userChoice; }catch(e){} promptInstalar=null; return; }
+  const passo=(n,t)=>`<div class="row" style="align-items:flex-start;gap:12px;margin-bottom:14px"><div style="flex:none;width:30px;height:30px;border-radius:50%;background:var(--azul);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800">${n}</div><div style="flex:1;padding-top:4px">${t}</div></div>`;
+  const ico=(svg)=>`<span style="display:inline-flex;vertical-align:middle;background:#eef0f7;border-radius:8px;padding:3px 6px;margin:0 2px">${svg}</span>`;
+  const share='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f6feb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+  const mais='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  const menu='<svg width="18" height="18" viewBox="0 0 24 24" fill="#333"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+  sheet(ehIOS?`<h3>Instalar no iPhone</h3>
+    ${passo(1,'Abra este app no <b>Safari</b> (o navegador da bússola azul).')}
+    ${passo(2,'Toque no botão <b>Compartilhar</b> '+ico(share)+' na barra de baixo (ou em cima, no iPad).')}
+    ${passo(3,'Role a lista e toque em <b>Adicionar à Tela de Início</b> '+ico(mais)+'.')}
+    ${passo(4,'Toque em <b>Adicionar</b>. O ícone <b>Molimar</b> aparece na tela do celular.')}
+    <button class="btn" onclick="fecharSheet()">Entendi</button>`
+   :`<h3>Instalar no Android</h3>
+    ${passo(1,'Abra este app no <b>Chrome</b>.')}
+    ${passo(2,'Toque no menu '+ico(menu)+' no canto de cima.')}
+    ${passo(3,'Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.')}
+    ${passo(4,'Confirme. O ícone <b>Molimar</b> aparece na tela do celular.')}
+    <button class="btn" onclick="fecharSheet()">Entendi</button>`);
+};
+mostrarBotaoInstalar();
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+(async()=>{
+  const { data } = await sb.auth.getSession();
+  if(data && data.session){ iniciar(); }
+})();
+</script>
+</body>
+</html>

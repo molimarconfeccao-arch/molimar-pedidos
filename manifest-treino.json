@@ -1,0 +1,24 @@
+{
+  "name": "Molimar Treino",
+  "short_name": "Molimar Treino",
+  "start_url": "./treino.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#e65100",
+  "icons": [
+    {
+      "src": "icon-treino-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-treino-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "id": "treino"
+}
