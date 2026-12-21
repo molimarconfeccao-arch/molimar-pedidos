@@ -175,7 +175,7 @@ a{color:var(--azul)}
   <div class="tabbar">
     <button data-tab="clientes" class="on"><span class="ic">👥</span>Clientes</button>
     <button data-tab="enviados"><span class="ic">📤</span>Enviados</button>
-    <button id="tb-sair"><span class="ic">⏻</span>Sair</button>
+    <button id="tb-sair"><span class="ic">⚙️</span>Conta</button>
   </div>
 </div>
 
@@ -929,7 +929,50 @@ let backFn=null;
 function showBack(fn){ backFn=fn; $('#btn-back').classList.remove('hidden'); }
 function hideBack(){ backFn=null; $('#btn-back').classList.add('hidden'); }
 $('#btn-back').onclick=()=>{ if(backFn)backFn(); };
-$('#tb-sair').onclick=async()=>{ if(confirm('Sair da conta?')){ await sb.auth.signOut(); location.reload(); } };
+$('#tb-sair').onclick=()=>abrirConta();
+window.abrirConta=()=>{
+  const v=DADOS.vendedor||{};
+  sheet(`<h3>Minha conta</h3>
+    <div class="muted" style="margin-bottom:14px">${esc(v.nome||'')}</div>
+    <button class="btn" onclick="trocarSenha()">🔑 Trocar minha senha</button>
+    <button class="btn sec" style="margin-top:9px" onclick="sairConta()">⏻ Sair da conta</button>
+    <button class="btn sec" style="margin-top:9px" onclick="fecharSheet()">Fechar</button>`);
+};
+window.sairConta=async()=>{ if(confirm('Sair da conta?')){ await sb.auth.signOut(); location.reload(); } };
+window.trocarSenha=()=>{
+  sheet(`<h3>Trocar minha senha</h3>
+    <div class="field"><label>Senha atual</label><input id="ts-atual" type="password" autocomplete="current-password"></div>
+    <div class="field"><label>Nova senha (mínimo 6 caracteres)</label><input id="ts-nova" type="password" autocomplete="new-password"></div>
+    <div class="field"><label>Repita a nova senha</label><input id="ts-nova2" type="password" autocomplete="new-password"></div>
+    <label style="display:flex;align-items:center;gap:8px;margin:2px 0 14px;font-size:14px"><input id="ts-ver" type="checkbox" style="width:auto"> Mostrar as senhas</label>
+    <div id="ts-erro" class="muted" style="color:var(--erro);margin:-4px 0 10px;font-weight:600"></div>
+    <button class="btn" id="ts-salvar">Salvar nova senha</button>
+    <button class="btn sec" style="margin-top:9px" onclick="abrirConta()">Voltar</button>`);
+  $('#ts-ver').onchange=e=>['#ts-atual','#ts-nova','#ts-nova2'].forEach(id=>$(id).type=e.target.checked?'text':'password');
+  setTimeout(()=>$('#ts-atual')&&$('#ts-atual').focus(),150);
+  $('#ts-salvar').onclick=async()=>{
+    const atual=$('#ts-atual').value, nova=$('#ts-nova').value, nova2=$('#ts-nova2').value, err=$('#ts-erro'), b=$('#ts-salvar');
+    err.textContent='';
+    if(!atual) return err.textContent='Digite a sua senha atual.';
+    if(nova.length<6) return err.textContent='A nova senha precisa ter pelo menos 6 caracteres.';
+    if(nova!==nova2) return err.textContent='As duas novas senhas não são iguais.';
+    if(nova===atual) return err.textContent='A nova senha precisa ser diferente da atual.';
+    if(!navigator.onLine) return err.textContent='Sem internet. Conecte-se para trocar a senha.';
+    b.disabled=true; b.textContent='Salvando...';
+    try{
+      const { data:{ user } } = await sb.auth.getUser();
+      if(!user||!user.email) throw new Error('sessão expirada; saia e entre de novo');
+      const r1=await sb.auth.signInWithPassword({ email:user.email, password:atual });
+      if(r1.error){ err.textContent='Senha atual incorreta.'; b.disabled=false; b.textContent='Salvar nova senha'; return; }
+      const r2=await sb.auth.updateUser({ password:nova });
+      if(r2.error) throw r2.error;
+      fecharSheet(); toast('Senha trocada! Use a nova senha da próxima vez que entrar.',4000);
+    }catch(e){
+      err.textContent='Não foi possível trocar a senha: '+(e.message||e);
+      b.disabled=false; b.textContent='Salvar nova senha';
+    }
+  };
+};
 
 // ---------- SHEET ----------
 function sheet(html,scrollTop){ const r=$('#sheet-root'); r.innerHTML=`<div class="sheet-bg" onclick="if(event.target===this)fecharSheet()"><div class="sheet">${html}</div></div>`; if(scrollTop) r.querySelector('.sheet').scrollTop=0; }
