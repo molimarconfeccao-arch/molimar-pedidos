@@ -109,6 +109,18 @@ a{color:var(--azul)}
       <div class="field"><label>Senha</label><input id="in-senha" type="password" autocomplete="current-password" placeholder="sua senha"></div>
       <button class="btn" id="btn-login">Entrar</button>
       <div id="login-erro" class="pill erro hidden" style="margin-top:12px;display:block;text-align:center"></div>
+      <button type="button" id="btn-ir-trocar" style="display:block;margin:14px auto 0;background:none;border:none;color:var(--azul);font-weight:700;font-size:15px;text-decoration:underline;padding:6px">🔑 Trocar minha senha</button>
+    </div>
+    <div class="card hidden" id="card-trocar">
+      <h3 style="margin:0 0 12px">Trocar minha senha</h3>
+      <div class="field"><label>E-mail ou celular</label><input id="tl-ident" type="text" autocomplete="username" autocapitalize="off" placeholder="seu e-mail ou celular com DDD"></div>
+      <div class="field"><label>Senha atual</label><input id="tl-atual" type="password" autocomplete="current-password"></div>
+      <div class="field"><label>Nova senha (mínimo 6 caracteres)</label><input id="tl-nova" type="password" autocomplete="new-password"></div>
+      <div class="field"><label>Repita a nova senha</label><input id="tl-nova2" type="password" autocomplete="new-password"></div>
+      <label style="display:flex;align-items:center;gap:8px;margin:2px 0 14px;font-size:14px"><input id="tl-ver" type="checkbox" style="width:auto"> Mostrar as senhas</label>
+      <div id="tl-erro" class="muted" style="color:var(--erro);margin:-4px 0 10px;font-weight:600"></div>
+      <button class="btn" id="tl-salvar">Trocar senha e entrar</button>
+      <button type="button" class="btn sec" id="tl-voltar" style="margin-top:9px">Voltar para o login</button>
     </div>
     <button class="btn sec btn-instalar hidden" style="margin-top:16px" onclick="instalarApp()">📲 Instalar na tela inicial</button>
   </div>
@@ -221,6 +233,37 @@ window.addEventListener('online',()=>setOnline(true));
 window.addEventListener('offline',()=>setOnline(false));
 
 // ---------- LOGIN ----------
+// ---- trocar a senha pela tela de login ----
+$('#btn-ir-trocar').onclick=()=>{ $('#tl-ident').value=$('#in-email').value.trim(); $('#btn-login').closest('.card').classList.add('hidden'); $('#card-trocar').classList.remove('hidden'); $('#tl-erro').textContent=''; setTimeout(()=>($('#tl-ident').value?$('#tl-atual'):$('#tl-ident')).focus(),100); };
+$('#tl-voltar').onclick=()=>{ $('#card-trocar').classList.add('hidden'); $('#btn-login').closest('.card').classList.remove('hidden'); };
+$('#tl-ver').onchange=e=>['#tl-atual','#tl-nova','#tl-nova2'].forEach(id=>$(id).type=e.target.checked?'text':'password');
+$('#tl-salvar').onclick=async()=>{
+  const ident=$('#tl-ident').value.trim(), atual=$('#tl-atual').value, nova=$('#tl-nova').value, nova2=$('#tl-nova2').value, err=$('#tl-erro'), b=$('#tl-salvar');
+  err.textContent='';
+  if(!ident) return err.textContent='Digite o seu e-mail ou celular.';
+  if(!atual) return err.textContent='Digite a sua senha atual.';
+  if(nova.length<6) return err.textContent='A nova senha precisa ter pelo menos 6 caracteres.';
+  if(nova!==nova2) return err.textContent='As duas novas senhas não são iguais.';
+  if(nova===atual) return err.textContent='A nova senha precisa ser diferente da atual.';
+  b.disabled=true; b.textContent='Trocando...';
+  const volta=m=>{ err.textContent=m; b.disabled=false; b.textContent='Trocar senha e entrar'; };
+  try{
+    let email=ident;
+    if(!ident.includes('@')){
+      const r=await sb.rpc('email_do_login',{ ident });
+      if(r.error||!r.data) return volta(r.error&&/fetch|network/i.test(String(r.error.message))?'Sem conexão com o servidor. Verifique a internet.':'Celular não cadastrado. Confira o número com DDD.');
+      email=r.data;
+    }
+    const r1=await sb.auth.signInWithPassword({ email, password:atual });
+    if(r1.error){ const m=String(r1.error.message||r1.error); return volta(/invalid login credentials/i.test(m)?'E-mail/celular ou senha atual incorretos.':/fetch|network/i.test(m)?'Sem conexão com o servidor. Verifique a internet.':'Erro: '+m); }
+    const r2=await sb.auth.updateUser({ password:nova });
+    if(r2.error) return volta('Não foi possível trocar a senha: '+(r2.error.message||r2.error));
+    toast('Senha trocada! Use a nova senha da próxima vez que entrar.',4000);
+    $('#card-trocar').classList.add('hidden'); $('#btn-login').closest('.card').classList.remove('hidden');
+    b.disabled=false; b.textContent='Trocar senha e entrar';
+    iniciar();
+  }catch(e){ volta('Não foi possível trocar a senha: '+(e.message||e)); }
+};
 $('#btn-login').onclick = async ()=>{
   const ident=$('#in-email').value.trim(), senha=$('#in-senha').value;
   if(!ident||!senha){ loginErro("Preencha o e-mail (ou celular) e a senha."); return; }
