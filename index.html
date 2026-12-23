@@ -131,6 +131,7 @@ a{color:var(--azul)}
     <button id="btn-back" class="back hidden">‹</button>
     <h1 id="titulo">Clientes</h1>
     <span id="fila-pill" class="pill aguard hidden" style="color:#e65100"></span>
+    <button id="btn-sino" class="hidden" title="Avisos de pedidos" style="margin-left:auto;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:20px;width:40px;height:40px;border-radius:12px">🔕</button>
   </div>
 
   <!-- CLIENTES -->
@@ -292,6 +293,7 @@ async function baixarDados(){
       sb.from('cliente_produto_cor').select('*')
     ]);
     if(v.data) DADOS.vendedor=v.data;
+    prepararSino();
     if(cli.data){ DADOS.clientes=cli.data; aplicarCadastrosLocais(); }
     if(prod.data) DADOS.produtos=prod.data;
     if(gr.data){ DADOS.grupos={}; gr.data.forEach(g=>DADOS.grupos[g.id]=g); }
@@ -992,6 +994,46 @@ window.instalarApp=async()=>{
 };
 mostrarBotaoInstalar();
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+
+// ---------- AVISO DE PEDIDOS NO CELULAR (so para o administrador) ----------
+const URL_AVISO='https://nsfmybfhwktovgfiymjy.supabase.co/functions/v1/aviso-pedido';
+const pushOk=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
+async function inscricaoAtual(){ try{ const reg=await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); }catch(e){ return null; } }
+async function prepararSino(){
+  const b=$('#btn-sino'); if(!b) return;
+  if(!(DADOS.vendedor&&DADOS.vendedor.admin) || !pushOk()){ b.classList.add('hidden'); return; }
+  b.classList.remove('hidden');
+  const sub=await inscricaoAtual();
+  const ligado=!!sub && Notification.permission==='granted';
+  b.textContent=ligado?'🔔':'🔕';
+  b.title=ligado?'Avisos de pedidos LIGADOS':'Avisos de pedidos desligados';
+  if(ligado){ // garante que a inscricao deste celular esta salva
+    const j=sub.toJSON(); sb.from('push_inscricoes').upsert({ vendedor_id:DADOS.vendedor.id, endpoint:j.endpoint, p256dh:j.keys.p256dh, auth:j.keys.auth },{ onConflict:'endpoint' }).then(()=>{});
+  }
+}
+$('#btn-sino').onclick=async()=>{
+  if(!navigator.onLine){ toast('Sem internet. Conecte-se para mudar os avisos.'); return; }
+  const sub=await inscricaoAtual();
+  if(sub && Notification.permission==='granted'){
+    if(!confirm('Desligar os avisos de pedidos novos neste celular?')) return;
+    try{ await sb.from('push_inscricoes').delete().eq('endpoint',sub.endpoint); await sub.unsubscribe(); }catch(e){}
+    toast('Avisos desligados neste celular.'); prepararSino(); return;
+  }
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){ toast('Permita as notificações para receber os avisos (configurações do navegador).',4000); return; }
+    const chave=(await (await fetch(URL_AVISO,{cache:'no-store'})).text()).trim();
+    const raw=Uint8Array.from(atob(chave.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-chave.length%4)%4)),c=>c.charCodeAt(0));
+    const reg=await navigator.serviceWorker.ready;
+    let s2=await reg.pushManager.getSubscription();
+    if(!s2) s2=await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:raw });
+    const j=s2.toJSON();
+    const { error }=await sb.from('push_inscricoes').upsert({ vendedor_id:DADOS.vendedor.id, endpoint:j.endpoint, p256dh:j.keys.p256dh, auth:j.keys.auth },{ onConflict:'endpoint' });
+    if(error) throw error;
+    toast('Avisos ligados! Você será avisado quando um vendedor enviar um pedido.',4500);
+  }catch(e){ toast('Não foi possível ligar os avisos: '+(e.message||e),5000); }
+  prepararSino();
+};
 (async()=>{
   const { data } = await sb.auth.getSession();
   if(data && data.session){ iniciar(); }
