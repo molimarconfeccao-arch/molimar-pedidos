@@ -13,3 +13,17 @@ self.addEventListener('fetch', e => {
   e.respondWith(busca.then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return r; })
     .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
 });
+// aviso de pedido novo (administrador)
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Molimar Pedidos', {
+    body: d.body || '', icon: 'icon-b-192.png', tag: d.tag || 'pedido', renotify: true, data: { url: d.url || './' } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
+    for (const w of ws) if (!w.url.includes('treino') && 'focus' in w) return w.focus();
+    return self.clients.openWindow((e.notification.data && e.notification.data.url) || './');
+  }));
+});
