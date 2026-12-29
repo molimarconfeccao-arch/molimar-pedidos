@@ -754,7 +754,7 @@ async function gerarPdfPedido(p){
   const H3=H2+8.5;
   ln(L,H3,R,H3);
   ln(xDesc,H2,xDesc,H3); ln(xG,H2,xG,H3);
-  for(let k=0;k<=10;k++) ln(xG+wG*k,H2+(k>=7?4:0)+(k===10?0:0),xG+wG*k,H3);
+  for(let k=0;k<=10;k++) ln(xG+wG*k,H2+(k>7?4:0),xG+wG*k,H3); // k=7: divisa infantil/adulto, altura toda
   ln(xG,H2+4.2,xG+wG*7,H2+4.2);
   ln(xQtd,H2+4.2,xQtd,H3); ln(xUnit,H2+4.2,xUnit,H3); ln(xTot,H2+4.2,xTot,H3);
   f('bold',8.5); tx('Produto',xProd+1.5,H2+4); tx('Descrição',xDesc+3,H2+5);
@@ -780,11 +780,11 @@ async function gerarPdfPedido(p){
   });
 
   // totais e observação
-  const xTl=xUnit-12, yT=y;
+  const xTl=xG+wG*7, xSv=xTl+30, yT=y; // quadro de totais comeca na divisa infantil/adulto
   const sub=p.subtotal!=null?p.subtotal:p.itens.reduce((a,i)=>a+(Number(i.total)||0),0);
   const linhasT=[['Total Produtos','R$ '+num2(sub)],['Total Descontos',p.desconto?'R$ '+num2(p.desconto):''],['Total Geral','R$ '+num2(p.total)]];
-  linhasT.forEach((r,k)=>{ const yy=yT+4.5*(k+1); f('bold',9); tx(r[0],xTot-1.5,yy-1,{align:'right'}); f('bold',8.5); tx(r[1],R-1.5,yy-1,{align:'right'}); ln(xTl,yy,R,yy); });
-  ln(xTl,yT,xTl,yT+13.5); ln(xTot,yT,xTot,yT+13.5);
+  linhasT.forEach((r,k)=>{ const yy=yT+4.5*(k+1); f('bold',9); tx(r[0],xSv-1.5,yy-1,{align:'right'}); f('bold',8.5); tx(r[1],R-1.5,yy-1,{align:'right'}); ln(xTl,yy,R,yy); });
+  ln(xTl,yT,xTl,yT+13.5); ln(xSv,yT,xSv,yT+13.5);
   f('bold',9.5); const obs=doc.splitTextToSize('Observações: '+(p.observacao||''),xTl-L-4); tx(obs.slice(0,3),L+1.5,yT+5);
   ln(L,yT+15,R,yT+15);
 
