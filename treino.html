@@ -775,7 +775,7 @@ async function gerarPdfPedido(p){
   ln(L,H3,R,H3);
   ln(xDesc,H2,xDesc,H3); ln(xG,H2,xG,H3);
   for(let k=0;k<=10;k++) ln(xG+wG*k,H2+(k>7?4:0),xG+wG*k,H3); // k=7: divisa infantil/adulto, altura toda
-  ln(xG,H2+4.2,xG+wG*7,H2+4.2);
+  ln(xG,H2+4.2,R,H2+4.2); // linha abaixo dos numeros 2..14 vai ate o Vr. Total
   ln(xQtd,H2+4.2,xQtd,H3); ln(xUnit,H2+4.2,xUnit,H3); ln(xTot,H2+4.2,xTot,H3);
   f('bold',8.5); tx('Produto',xProd+1.5,H2+4); tx('Descrição',xDesc+3,H2+5);
   f('bolditalic',8.5); GRADE_NUM.forEach((t,k)=>t&&tx(t,xG+wG*k+wG/2,H2+3.3,{align:'center'}));
